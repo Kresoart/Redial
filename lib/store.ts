@@ -260,6 +260,20 @@ export async function latestForBoard(boardKey: string): Promise<Session | null> 
   return rows[0] ? mapSession(rows[0]) : null
 }
 
+export async function createRoom(code: string, boardKey: string): Promise<boolean> {
+  try {
+    await sql("insert into rooms (code, board_key) values ($1, $2)", [code, boardKey])
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function roomForCode(code: string): Promise<string | null> {
+  const rows = await sql<{ board_key: string }>("select board_key from rooms where code = $1 limit 1", [code])
+  return rows[0]?.board_key ?? null
+}
+
 export async function findLearner(callerId: string): Promise<Learner | null> {
   const rows = await sql<LearnerRow>("select * from learners where caller_id = $1 limit 1", [callerId])
   return rows[0] ? mapLearner(rows[0]) : null

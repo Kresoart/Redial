@@ -5,39 +5,65 @@ import { useEffect, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
 import Logo from "../logo"
 import Waveform from "../wave"
-import { newRoomCode, roomKeyOk } from "@/lib/room"
+import { roomKeyOk } from "@/lib/room"
 import type { BoardSession } from "@/lib/types"
 
 export default function Board({ watch = false }: { watch?: boolean }) {
   const [session, setSession] = useState<BoardSession | null>(null)
   const [origin, setOrigin] = useState("")
   const [boardKey, setBoardKey] = useState("")
+  const [roomCode, setRoomCode] = useState("")
   const [translate, setTranslate] = useState(true)
   const [seconds, setSeconds] = useState(0)
   const [hiddenId, setHiddenId] = useState("")
 
   useEffect(() => {
     const joined = new URLSearchParams(window.location.search).get("k") ?? ""
-    const stored = localStorage.getItem("redial.watch") ?? ""
-    const key = watch ? (roomKeyOk(stored) && /^\d{4}$/.test(stored) ? stored : newRoomCode()) : joined
-    if (watch) localStorage.setItem("redial.watch", key)
-    if (!roomKeyOk(key)) return
-    const pull = () => {
-      fetch(`/api/live?k=${encodeURIComponent(key)}`)
-        .then((response) => response.json())
-        .then((payload) => {
-          setBoardKey(key)
-          setOrigin(window.location.origin)
-          setSession(payload.session ?? null)
-        })
-        .catch(() => {
-          setBoardKey(key)
-          setOrigin(window.location.origin)
-        })
+    let timer = 0
+    let stopped = false
+    const start = (key: string, code: string) => {
+      if (stopped || !roomKeyOk(key)) return
+      const pull = () => {
+        fetch(`/api/live?k=${encodeURIComponent(key)}`)
+          .then((response) => response.json())
+          .then((payload) => {
+            setBoardKey(key)
+            setRoomCode(code)
+            setOrigin(window.location.origin)
+            setSession(payload.session ?? null)
+          })
+          .catch(() => {
+            setBoardKey(key)
+            setRoomCode(code)
+            setOrigin(window.location.origin)
+          })
+      }
+      pull()
+      timer = window.setInterval(pull, 1000)
     }
-    pull()
-    const timer = window.setInterval(pull, 1000)
-    return () => window.clearInterval(timer)
+    if (!watch) {
+      start(joined, "")
+    } else {
+      const storedKey = localStorage.getItem("redial.watch") ?? ""
+      const storedCode = localStorage.getItem("redial.room") ?? ""
+      if (roomKeyOk(storedKey) && /^\d{4}$/.test(storedCode)) {
+        start(storedKey, storedCode)
+      } else {
+        fetch("/api/room", { method: "POST" })
+          .then((response) => response.json())
+          .then((payload) => {
+            if (!payload?.key || !payload?.code) return
+            localStorage.setItem("redial.watch", payload.key)
+            localStorage.setItem("redial.room", payload.code)
+            start(payload.key, payload.code)
+          })
+          .catch(() => undefined)
+      }
+    }
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
   }, [watch])
 
   useEffect(() => {
@@ -72,7 +98,7 @@ export default function Board({ watch = false }: { watch?: boolean }) {
                 <i /><i /><i /><i />
                 <QRCodeSVG value={`${origin}/?k=${boardKey}`} size={280} bgColor="#ffffff" fgColor="#17123A" />
               </div>
-              <p className="code">No camera? Open {host}/join and enter <b>{boardKey}</b></p>
+              <p className="code">No camera? Open {host}/join and enter <b>{roomCode}</b></p>
             </div>
           ) : null}
         </section>

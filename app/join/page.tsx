@@ -7,6 +7,7 @@ import Logo from "../logo"
 export default function JoinPage() {
   const router = useRouter()
   const [code, setCode] = useState("")
+  const [error, setError] = useState("")
 
   return (
     <main className="phone">
@@ -18,7 +19,19 @@ export default function JoinPage() {
         onSubmit={(event) => {
           event.preventDefault()
           const next = code.replace(/\D/g, "").slice(0, 4)
-          if (next.length === 4) router.push(`/?k=${next}`)
+          if (next.length !== 4) return
+          setError("")
+          fetch("/api/join", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ code: next }),
+          })
+            .then((response) => response.json())
+            .then((payload) => {
+              if (payload?.key) router.push(`/?k=${payload.key}`)
+              else setError("That code did not match a room.")
+            })
+            .catch(() => setError("That code did not match a room."))
         }}
       >
         <input
@@ -31,6 +44,7 @@ export default function JoinPage() {
           onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
         />
         <button className="primary" type="submit">Join</button>
+        {error ? <p className="warn">{error}</p> : null}
       </form>
     </main>
   )
