@@ -200,7 +200,6 @@ textarea {
 .tip { margin-top: 12px; background: var(--tip); border: 1px solid var(--tip-line); border-radius: 18px; font-size: 15px; line-height: 1.45; }
 .tip b { font-weight: 700; }
 .tip s { color: var(--wrong); }
-.call .pill { margin-top: 14px; }
 .transcript {
   width: 100%;
   flex: 1;

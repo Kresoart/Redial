@@ -54,7 +54,6 @@ export default function Rehearsal() {
   const [details, setDetails] = useState(false)
   const [paused, setPaused] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [showCaptions, setShowCaptions] = useState(true)
   const [showGloss, setShowGloss] = useState(true)
   const [elapsed, setElapsed] = useState(0)
   const [level, setLevel] = useState(0)
@@ -587,24 +586,19 @@ export default function Rehearsal() {
       <h2>{title}</h2>
       <Waveform mode={mode} level={level} tall />
       <p className="timer">{clock}</p>
-      <button className={showGloss ? "pill on" : "pill"} type="button" onClick={() => setShowGloss((value) => !value)}>
-        {showGloss ? "Translation on" : "Translation off"}
-      </button>
       {searching ? <p className="sub">Looking up the office pages.</p> : null}
-      {showCaptions ? (
-        <div className="transcript" ref={logRef}>
-          {captions.map((caption, index) => {
-            const heard = caption.gloss ? { line: caption.text.replace(/…$/, ""), gloss: caption.gloss } : splitCaption(caption.text)
-            return (
-              <article className={caption.role === "you" ? "line you" : "line"} key={`${caption.role}-${index}`}>
-                <span className="who">{caption.role === "you" ? "You" : title}</span>
-                <strong dir={caption.role === "you" ? coach.dir : call.dir}>{heard.line}</strong>
-                {showGloss && caption.role === "agent" && heard.gloss ? <span className="gloss" dir={coach.dir}>{heard.gloss}</span> : null}
-              </article>
-            )
-          })}
-        </div>
-      ) : null}
+      <div className="transcript" ref={logRef}>
+        {captions.map((caption, index) => {
+          const heard = caption.gloss ? { line: caption.text.replace(/…$/, ""), gloss: caption.gloss } : splitCaption(caption.text)
+          return (
+            <article className={caption.role === "you" ? "line you" : "line"} key={`${caption.role}-${index}`}>
+              <span className="who">{caption.role === "you" ? "You" : title}</span>
+              <strong dir={caption.role === "you" ? coach.dir : call.dir}>{heard.line}</strong>
+              {showGloss && caption.role === "agent" && heard.gloss ? <span className="gloss" dir={coach.dir}>{heard.gloss}</span> : null}
+            </article>
+          )
+        })}
+      </div>
       {mistake?.correct ? (
         <article className="tip" dir={call.dir} lang={call.id}>
           Use <b>„{mistake.correct}“</b>
@@ -618,7 +612,7 @@ export default function Rehearsal() {
         <button className="hang" type="button" aria-label="Hang up" onClick={() => void hangUp()}>
           <HangIcon />
         </button>
-        <button className={showCaptions ? "round on" : "round"} type="button" aria-label="Captions" onClick={() => setShowCaptions((value) => !value)}>
+        <button className={showGloss ? "round on" : "round"} type="button" aria-label="Translation" aria-pressed={showGloss} onClick={() => setShowGloss((value) => !value)}>
           <CaptionIcon />
         </button>
       </div>
