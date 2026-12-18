@@ -56,7 +56,6 @@ export default function Rehearsal() {
   const [menu, setMenu] = useState(false)
   const [showCaptions, setShowCaptions] = useState(true)
   const [showGloss, setShowGloss] = useState(true)
-  const [volume, setVolume] = useState(1)
   const [elapsed, setElapsed] = useState(0)
   const [level, setLevel] = useState(0)
   const socket = useRef<WebSocket | null>(null)
@@ -89,7 +88,6 @@ export default function Rehearsal() {
     const storedCoach = localStorage.getItem("redial.coach") || localStorage.getItem("generalprobe.coach")
     const storedCall = localStorage.getItem("redial.callIn")
     const storedVoice = localStorage.getItem("redial.voice")
-    const storedVolume = Number(localStorage.getItem("redial.volume"))
     const storedName = localStorage.getItem("redial.name") || localStorage.getItem("generalprobe.name") || ""
 
     fetch(`/api/learner?caller_id=${encodeURIComponent(storedCaller)}`, { headers: { "x-learner-secret": storedSecret } })
@@ -103,7 +101,6 @@ export default function Rehearsal() {
         else if (payload?.seen_before && payload.coach_lang) setCoachLang(payload.coach_lang)
         if (storedCall) setCallLang(storedCall)
         if (storedVoice === "male" || storedVoice === "female") setVoice(storedVoice)
-        if (Number.isFinite(storedVolume)) setVolume(Math.max(0, Math.min(1, storedVolume)))
         if (storedName) setName(storedName)
         else if (payload?.seen_before && payload.name) setName(payload.name)
         if (payload?.seen_before) {
@@ -119,7 +116,6 @@ export default function Rehearsal() {
         if (storedCoach) setCoachLang(storedCoach)
         if (storedCall) setCallLang(storedCall)
         if (storedVoice === "male" || storedVoice === "female") setVoice(storedVoice)
-        if (Number.isFinite(storedVolume)) setVolume(Math.max(0, Math.min(1, storedVolume)))
         if (storedName) setName(storedName)
       })
 
@@ -218,7 +214,6 @@ export default function Rehearsal() {
     const audio = new AudioContext()
     await audio.resume()
     player.current = new PcmPlayer(audio)
-    player.current.setVolume(volume)
     const response = await fetch("/api/voice/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -592,23 +587,6 @@ export default function Rehearsal() {
       <h2>{title}</h2>
       <Waveform mode={mode} level={level} tall />
       <p className="timer">{clock}</p>
-      <label className="volume">
-        <span>Voice</span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={volume}
-          aria-label="Voice volume"
-          onChange={(event) => {
-            const next = Number(event.target.value)
-            setVolume(next)
-            player.current?.setVolume(next)
-            localStorage.setItem("redial.volume", String(next))
-          }}
-        />
-      </label>
       <button className={showGloss ? "pill on" : "pill"} type="button" onClick={() => setShowGloss((value) => !value)}>
         {showGloss ? "Translation on" : "Translation off"}
       </button>

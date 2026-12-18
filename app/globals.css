@@ -200,9 +200,7 @@ textarea {
 .tip { margin-top: 12px; background: var(--tip); border: 1px solid var(--tip-line); border-radius: 18px; font-size: 15px; line-height: 1.45; }
 .tip b { font-weight: 700; }
 .tip s { color: var(--wrong); }
-.volume { width: min(280px, 100%); display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 13px; }
-.volume input { flex: 1; accent-color: var(--violet); }
-.call .pill { margin-top: 10px; }
+.call .pill { margin-top: 14px; }
 .transcript {
   width: 100%;
   flex: 1;
