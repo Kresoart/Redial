@@ -36,7 +36,7 @@ You are answering a typed line, not a live voice socket.
 Return JSON: {"reply":"","scene":null,"finished":false}.
 reply is what you say now, coach language plus any call-language line.
 scene is null, or {title, key_sentence, mistakes:[{said,correct,note}], new_words:[{word,meaning}]} when a scene just finished.
-finished is true only when the rehearsal is over.
+finished is true only when the caller wants to stop. After one attempt, review it and offer to try again. Do not set finished after the first scene.
 Research notes: ${researchNote || "none"}`,
     user: history,
   })

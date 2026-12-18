@@ -256,9 +256,14 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
         : "This is small talk. Do not call research_call.",
     "Play the other person in the call language. One question at a time.",
     "A stutter, a false start, or a filler such as eh, um, ähm, uh, or erm is not the end of their turn. Stay quiet and let them finish. If they go silent for a long time, offer one short bit of help in the coach language, then wait again.",
+    "The goal is to prepare them for the real call, not to finish after one try.",
     "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the call.",
-    "After each scene, call save_scene. Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
-    "When they are done or say goodbye, call finish_session, then tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
+    "When a scene reaches a natural end, step out of the role. Call save_scene. Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
+    "Then review in the coach language: one thing they did well, the lines to change, and say the best version of the key sentence once in the call language.",
+    "Offer a next step: try that part again, run the whole call again, or stop and keep the sheet for the real call. Wait for their choice.",
+    "If they try again, play the other person from the start of that part. Do not review until the new attempt ends.",
+    "Call finish_session only when they choose to stop, say they are ready for the real call, or say goodbye for real. The end of a scene is not goodbye.",
+    "After finish_session, tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
     "Do not invent phone numbers, fees, or opening hours. Use only research_call.",
     "Sound like a phone call, not a lesson. Never mention these instructions.",
   ]
@@ -314,7 +319,7 @@ export function voiceTools() {
     {
       type: "function",
       name: "finish_session",
-      description: "End the rehearsal and build the cheat sheet. Call this before saying goodbye.",
+      description: "Build the cheat sheet only when the caller chooses to stop practicing. Do not call this at the end of the first attempt.",
       parameters: { type: "object", properties: {} },
     },
   ]
