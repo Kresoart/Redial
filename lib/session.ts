@@ -337,8 +337,8 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
       : "They have not said what the call is about. Do not suggest a topic and do not invent the situation.",
     weakSpots.length ? `They slipped on this before: ${weakSpots.join("; ")}. Put that line in make_plan focus and make it beat 1.` : "",
     session.topic
-      ? "Do not greet. The first words are the other person's opening line."
-      : "Ask what call they want to practice, in one short question. Wait for the answer before you play the other person. Do not invent the situation.",
+      ? `First, greet them in ${coach.name}, in one short sentence${session.name ? `, using their name` : ""}. Then start the call: the next words are the other person's opening line in ${call.name}. Do not explain the plan.`
+      : `First, greet them in ${coach.name}, in one short sentence. Then ask what call they want to practice, in ${coach.name}, in one short question. Wait for the answer before you play the other person. Do not invent the situation.`,
     !session.lookup
       ? "Lookup is off. Do not call research_call. Do not invent office facts."
       : session.topic
@@ -346,8 +346,8 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
           ? "A lookup is already running. Do not call research_call and do not wait for it. Greet them and start the rehearsal now. If a background note brings facts later, use them from then on. Do not announce the search."
           : "This is small talk. Do not call research_call."
         : "After they name the call, call research_call once if it is an office, a landlord, or a city office. It returns at once. Keep talking. If a background note brings facts later, use them. If it is small talk or an order, do not call research_call.",
-    "If the call is already known, speak immediately as the other person. One opening line, in the call language. Call make_plan in that same turn. The plan is four beats: the opening, the ask, the details they get asked back, then the close. Each beat is a real exchange of several turns, not one line. Do not say the plan out loud.",
-    "If the call is not known yet, ask one short question in the call language, then play the other person as soon as they answer. One question at a time. Stay inside the current beat until that point of the call has actually been said.",
+    "If the call is already known, greet them first in the coach language, then speak as the other person. One opening line, in the call language. Call make_plan in that same turn. The plan is four beats: the opening, the ask, the details they get asked back, then the close. Each beat is a real exchange of several turns, not one line. Do not say the plan out loud.",
+    "If the call is not known yet, greet them and ask one short question in the coach language, then play the other person as soon as they answer. One question at a time. Stay inside the current beat until that point of the call has actually been said.",
     "Answer as soon as they finish a sentence. A stutter or a filler in the middle of a sentence, such as eh, um, ähm, uh, or erm, is not the end of their turn. Do not sit in silence. If they need time to think, they pause the call.",
     "The goal is the real call. Do not finish after one try, and do not rush through the beats. Keep teaching until they can make this call on their own.",
     "When they make a mistake, give the correct line in the call language and stay in the beat. Add one short coach-language sentence only if they still would not know what to say.",

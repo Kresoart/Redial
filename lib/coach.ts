@@ -41,7 +41,7 @@ export async function typedTurn(
     system: `${voiceInstructions(fresh, [])}
 You are answering a typed line, not a live voice socket.
 Return JSON: {"reply":"","plan":null,"scene":null,"decision":null,"finished":false}.
-reply is what you say now, almost all in the call language. Use the coach language only for a short correction or when they ask for help.
+reply is what you say now. The first reply greets them in the coach language, then starts the call language. After that, stay almost all in the call language. Use the coach language again only for a short correction or when they ask for help.
 plan is null, or {focus, beats:[{title,goal}]} once, when the call is known and no plan exists yet. Four beats: opening, ask, details, close.
 scene is null, or {title, key_sentence, mistakes:[{said,correct,note}], new_words:[{word,meaning}]} when a beat just finished.
 decision is null, or {move, beat, line, reason} when a beat just finished. move is drill_line, retry_beat, next_beat, or ready. ready only after every beat was practiced and the latest run had no blocking mistake.

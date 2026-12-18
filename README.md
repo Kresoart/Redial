@@ -7,7 +7,7 @@ The call language opens on German, with Austrian usage. The language you speak o
 ## What a rehearsal does
 
 1. You start the call on the phone page. You can name the call, or leave it blank and say what it is about.
-2. The other person speaks first, in the call language. The practice covers four parts: the opening, the ask, the details they ask back, and the close. Each part can run for several turns.
+2. It greets you first in the language you speak. Then the other person starts, in the call language. The practice covers four parts: the opening, the ask, the details they ask back, and the close. Each part can run for several turns.
 3. If you make a mistake, the call gives you the line to use. Pause stops the microphone so you can think. The bottom-right button turns the translation on and off. The transcript stays in a box you can scroll.
 4. The rehearsal does not stop after the first try. It repeats or continues until every part has been practiced and the latest run had no mistake that would stop the real call.
 5. When you hang up, a page at `/s/:id` holds the cheat sheet, corrections, and flashcards.

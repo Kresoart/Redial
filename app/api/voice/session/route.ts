@@ -1,6 +1,7 @@
 import { connection } from "next/server"
 import { hasXaiKey, mintVoiceToken } from "@/lib/grok"
 import { allow, clientIp, crossSite, json, readBody } from "@/lib/http"
+import { language } from "@/lib/languages"
 import { openSession, readCaller, sessionUpdate } from "@/lib/session"
 import { findLearner } from "@/lib/store"
 
@@ -42,8 +43,8 @@ export async function POST(request: Request) {
     session_update: sessionUpdate(session, weak),
     kickoff: session.topic
       ? session.lookup && session.scenario !== "wuerstelstand"
-        ? "Start the practice now. Speak only as the other person: one opening line in the call language. Call make_plan in this same turn, but speak first. Do not greet as a coach and do not explain the plan. A lookup is already running. Do not call research_call and do not wait."
-        : "Start the practice now. Speak only as the other person: one opening line in the call language. Call make_plan in this same turn, but speak first. Do not greet as a coach and do not explain the plan. Do not call research_call."
-      : "Ask one short question: what call they want to practice. Do not invent the situation. As soon as they answer, speak as the other person. Call make_plan then, and do not explain the plan.",
+        ? `Greet them first in ${language(session.coach_lang, "en").name}, in one short sentence. Then speak as the other person: one opening line in ${language(session.call_lang, "de").name}. Call make_plan in this same turn. Do not explain the plan. A lookup is already running. Do not call research_call and do not wait.`
+        : `Greet them first in ${language(session.coach_lang, "en").name}, in one short sentence. Then speak as the other person: one opening line in ${language(session.call_lang, "de").name}. Call make_plan in this same turn. Do not explain the plan. Do not call research_call.`
+      : `Greet them first in ${language(session.coach_lang, "en").name}, in one short sentence. Then ask one short question in ${language(session.coach_lang, "en").name}: what call they want to practice. Do not invent the situation. As soon as they answer, speak as the other person in ${language(session.call_lang, "de").name}. Call make_plan then, and do not explain the plan.`,
   })
 }
