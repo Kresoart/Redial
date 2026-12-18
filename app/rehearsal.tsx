@@ -18,6 +18,7 @@ export default function Rehearsal() {
   const [callLang, setCallLang] = useState("de")
   const [scenario, setScenario] = useState("")
   const [topic, setTopic] = useState("")
+  const [lookup, setLookup] = useState(false)
   const [welcome, setWelcome] = useState("")
   const [phase, setPhase] = useState<Phase>("idle")
   const [notice, setNotice] = useState("")
@@ -144,6 +145,7 @@ export default function Rehearsal() {
       topic,
       board_key: boardKey,
       secret,
+      lookup,
     }
   }
 
@@ -426,6 +428,13 @@ export default function Rehearsal() {
           <label className="field" style={{ marginTop: 16 }}>
             <span>{coach.about}</span>
             <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder={coach.aboutHint} />
+          </label>
+          <label className="toggle">
+            <input type="checkbox" checked={lookup} onChange={(event) => setLookup(event.target.checked)} />
+            <span>
+              <b>{coach.lookup}</b>
+              <em>{coach.lookupHint}</em>
+            </span>
           </label>
           <div className="scenarios" style={{ marginTop: 16 }}>
             {SCENARIOS.filter((item) => item.id !== "other").map((item) => (

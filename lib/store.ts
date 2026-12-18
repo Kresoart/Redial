@@ -20,6 +20,7 @@ type SessionRow = {
   board_key: string
   plan: unknown
   decision: unknown
+  lookup: boolean
   created_at: Date | string
   updated_at: Date | string
 }
@@ -77,6 +78,7 @@ function mapSession(row: SessionRow): Session {
     board_key: row.board_key ?? "",
     plan: parseJson<CallPlan | null>(row.plan, null),
     decision: parseJson<Decision | null>(row.decision, null),
+    lookup: Boolean(row.lookup),
     created_at: asIso(row.created_at),
     updated_at: asIso(row.updated_at),
   }
@@ -123,6 +125,7 @@ export function toPublic(session: Session): PublicSession {
     report: session.report,
     plan: session.plan,
     decision: session.decision,
+    lookup: session.lookup,
     created_at: session.created_at,
     updated_at: session.updated_at,
   }
@@ -144,6 +147,7 @@ export function toBoard(session: Session): BoardSession {
     report: pub.report,
     plan: pub.plan,
     decision: pub.decision,
+    lookup: pub.lookup,
     created_at: pub.created_at,
     updated_at: pub.updated_at,
     turns: session.turns,
@@ -154,10 +158,10 @@ export async function insertSession(session: Session): Promise<Session> {
   await sql(
     `insert into sessions (
       id, token, caller_id, status, sample, coach_lang, call_lang,
-      scenario, topic, name, scenes, research, report, turns, board_key, plan, decision, created_at, updated_at
+      scenario, topic, name, scenes, research, report, turns, board_key, plan, decision, lookup, created_at, updated_at
     ) values (
       $1, $2, $3, $4, $5, $6, $7,
-      $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::jsonb, $17::jsonb, $18::timestamptz, $19::timestamptz
+      $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::jsonb, $17::jsonb, $18, $19::timestamptz, $20::timestamptz
     )`,
     [
       session.id,
@@ -177,6 +181,7 @@ export async function insertSession(session: Session): Promise<Session> {
       session.board_key,
       session.plan ? JSON.stringify(session.plan) : null,
       session.decision ? JSON.stringify(session.decision) : null,
+      session.lookup,
       session.created_at,
       session.updated_at,
     ],

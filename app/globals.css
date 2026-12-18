@@ -88,6 +88,10 @@ button { cursor: pointer; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
 .field { display: flex; flex-direction: column; gap: 6px; }
+.toggle { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: white; }
+.toggle input { margin-top: 4px; width: 18px; height: 18px; }
+.toggle b { display: block; font-size: 16px; }
+.toggle em { display: block; margin-top: 2px; color: var(--muted); font-style: normal; font-size: 14px; }
 .field span, .label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 input, select {
   background: var(--card);

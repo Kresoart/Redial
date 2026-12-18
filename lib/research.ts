@@ -12,7 +12,7 @@ export type ResearchResult =
 
 export async function researchCall(session: Session, topic: string): Promise<ResearchResult> {
   const cleanTopic = clip(topic, 240)
-  if (!cleanTopic) return { ok: false }
+  if (!session.lookup || !cleanTopic) return { ok: false }
   const coach = language(session.coach_lang, "en")
   const key = topicKey(cleanTopic, coach.id)
   const cached = await cachedResearch(key)
@@ -27,8 +27,8 @@ export async function researchCall(session: Session, topic: string): Promise<Res
 
   const deadline = Date.now() + BUDGET_MS
   const left = () => Math.max(0, deadline - Date.now())
-  let research = await fromOlostep(cleanTopic, coach.name, left())
-  if (!research && left() > 1500) research = await fromApify(cleanTopic, coach.name, left)
+  let research = await fromApify(cleanTopic, coach.name, left)
+  if (!research && left() > 1500) research = await fromOlostep(cleanTopic, coach.name, left())
   if (!research) return { ok: false }
 
   await rememberResearch(key, research)

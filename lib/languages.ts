@@ -24,6 +24,8 @@ export type Language = {
   sheetReady: string
   writing: string
   lookingUp: string
+  lookup?: string
+  lookupHint?: string
   welcomeNamed: string
   welcomeBare: string
   nextStep: string
@@ -86,6 +88,8 @@ export const LANGUAGES: Language[] = [
     sheetReady: "Your sheet is ready",
     writing: "Writing your sheet",
     lookingUp: "Looking up the office",
+    lookup: "Look up official information",
+    lookupHint: "Off unless you turn it on. Searches Vienna office pages for this call.",
     welcomeNamed: "Welcome back, {name}.",
     welcomeBare: "Welcome back.",
     nextStep: "Read the lines out loud once, then make the call.",
@@ -132,6 +136,8 @@ export const LANGUAGES: Language[] = [
     sheetReady: "Dein Spickzettel ist fertig",
     writing: "Spickzettel wird geschrieben",
     lookingUp: "Ich schaue beim Amt nach",
+    lookup: "Offizielle Informationen nachschlagen",
+    lookupHint: "Aus, bis du es einschaltest. Sucht Wiener Amtsseiten zu diesem Anruf.",
     welcomeNamed: "Willkommen zurück, {name}.",
     welcomeBare: "Willkommen zurück.",
     nextStep: "Lies die Sätze einmal laut, dann ruf an.",
@@ -986,7 +992,13 @@ const byId = new Map(LANGUAGES.map((language) => [language.id, language]))
 
 export function language(id: unknown, fallback: string): Language {
   const key = typeof id === "string" ? id : ""
-  return byId.get(key) ?? byId.get(fallback) ?? LANGUAGES[0]
+  const found = byId.get(key) ?? byId.get(fallback) ?? LANGUAGES[0]
+  const english = LANGUAGES[0]
+  return {
+    ...found,
+    lookup: found.lookup || english.lookup,
+    lookupHint: found.lookupHint || english.lookupHint,
+  }
 }
 
 export function withName(template: string, name: string): string {

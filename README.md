@@ -29,7 +29,7 @@ German on the call uses Austrian usage (Sie at an office, du at a Würstelstand)
 
 The browser holds a short-lived voice token. Tool calls land here, with header `X-Session-Token`:
 
-- `POST /api/research_call` `{ "session_id", "topic" }` for an office call. Cached topics return at once. Otherwise Olostep, then Apify, then stop after 12 seconds with `{ "ok": false }`.
+- `POST /api/research_call` `{ "session_id", "topic" }` only when the caller turned lookup on. Apify searches official Vienna pages. Olostep is used only if Apify returns nothing. Otherwise the call continues with `{ "ok": false }`.
 - `POST /api/plan` stores three beats before role-play: the opening, the ask, and what to say if they refuse.
 - `POST /api/choose_next` stores the next move after a beat: drill one line, run the beat again, go to the next beat, or stop because the real call is safe.
 - `POST /api/save_scene` stores mistakes, new words, and one key sentence.

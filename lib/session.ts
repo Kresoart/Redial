@@ -24,6 +24,7 @@ export type CallerInput = {
   level: string
   board_key: string
   secret: string
+  lookup: boolean
 }
 
 export function readCaller(body: Record<string, unknown>): CallerInput {
@@ -42,6 +43,7 @@ export function readCaller(body: Record<string, unknown>): CallerInput {
     level: clip(body.level, 40),
     board_key: /^[\w-]{16,80}$/.test(clip(body.board_key, 80)) ? clip(body.board_key, 80) : "",
     secret: /^[\w-]{16,80}$/.test(clip(body.secret, 80)) ? clip(body.secret, 80) : "",
+    lookup: body.lookup === true,
   }
 }
 
@@ -76,6 +78,7 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
     board_key: input.board_key,
     plan: null,
     decision: null,
+    lookup: input.lookup,
     created_at: now,
     updated_at: now,
   }
@@ -314,11 +317,13 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
     session.topic
       ? "Greet them in the coach language in one sentence."
       : "Greet them in the coach language in one sentence, then ask what call they want to practice. Wait for the answer before you play the other person. Do not invent the situation.",
-    !session.topic
-      ? "After they name the call, call research_call once if it is an office, a landlord, or a city office. If it is small talk or an order, do not call research_call. If research_call returns ok false, continue without facts."
-      : office
-        ? "This is an official or admin call. Call research_call once before you plan. If it returns ok false, continue without facts."
-        : "This is small talk. Do not call research_call.",
+    !session.lookup
+      ? "Lookup is off. Do not call research_call. Do not invent office facts."
+      : !session.topic
+        ? "After they name the call, call research_call once if it is an office, a landlord, or a city office. If it is small talk or an order, do not call research_call. If research_call returns ok false, continue without facts."
+        : office
+          ? "This is an official or admin call. Call research_call once before you plan. If it returns ok false, continue without facts."
+          : "This is small talk. Do not call research_call.",
     "Once you know the call, call make_plan once, before you play anyone. Three beats only: the opening, the ask, and what to say if they refuse.",
     "Then say the plan in one sentence in the coach language and play only beat 1. One question at a time. Stay inside the current beat.",
     "A stutter, a false start, or a filler such as eh, um, ähm, uh, or erm is not the end of their turn. Stay quiet and let them finish. If they go silent for a long time, offer one short bit of help in the coach language, then wait again.",

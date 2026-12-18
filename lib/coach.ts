@@ -15,7 +15,7 @@ export async function typedTurn(
 
   let researchNote = ""
   const current = (await findSession(session.id)) ?? session
-  if (!current.research && current.scenario !== "wuerstelstand") {
+  if (current.lookup && !current.research && current.scenario !== "wuerstelstand") {
     const looked = await runResearch(current, current.topic)
     if (looked.ok) {
       researchNote = JSON.stringify({

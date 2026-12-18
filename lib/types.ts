@@ -60,6 +60,7 @@ export type Session = {
   board_key: string
   plan: CallPlan | null
   decision: Decision | null
+  lookup: boolean
   created_at: string
   updated_at: string
 }
