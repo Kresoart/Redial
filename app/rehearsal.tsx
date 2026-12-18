@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
+import { QRCodeSVG } from "qrcode.react"
 import { PcmPlayer, startMic } from "./audio"
 import { LANGUAGES, language, withName } from "@/lib/languages"
 import { SCENARIOS } from "@/lib/types"
@@ -24,6 +25,8 @@ export default function Rehearsal() {
   const [draft, setDraft] = useState("")
   const [board, setBoard] = useState<PublicSession | null>(null)
   const [reportPath, setReportPath] = useState("")
+  const [boardKey, setBoardKey] = useState("")
+  const [origin, setOrigin] = useState("")
   const socket = useRef<WebSocket | null>(null)
   const stopMic = useRef<(() => void) | null>(null)
   const player = useRef<PcmPlayer | null>(null)
@@ -38,6 +41,8 @@ export default function Rehearsal() {
     let active = true
     const storedCaller = localStorage.getItem("redial.caller") || localStorage.getItem("generalprobe.caller") || crypto.randomUUID()
     localStorage.setItem("redial.caller", storedCaller)
+    const storedBoard = localStorage.getItem("redial.board") || crypto.randomUUID()
+    localStorage.setItem("redial.board", storedBoard)
     const storedCoach = localStorage.getItem("redial.coach") || localStorage.getItem("generalprobe.coach")
     const storedCall = localStorage.getItem("redial.call") || localStorage.getItem("generalprobe.call")
     const storedName = localStorage.getItem("redial.name") || localStorage.getItem("generalprobe.name") || ""
@@ -47,6 +52,8 @@ export default function Rehearsal() {
       .then((payload) => {
         if (!active) return
         setCallerId(storedCaller)
+        setBoardKey(storedBoard)
+        setOrigin(window.location.origin)
         if (storedCoach) setCoachLang(storedCoach)
         else if (payload?.seen_before && payload.coach_lang) setCoachLang(payload.coach_lang)
         if (storedCall) setCallLang(storedCall)
@@ -61,6 +68,8 @@ export default function Rehearsal() {
       .catch(() => {
         if (!active) return
         setCallerId(storedCaller)
+        setBoardKey(storedBoard)
+        setOrigin(window.location.origin)
         if (storedCoach) setCoachLang(storedCoach)
         if (storedCall) setCallLang(storedCall)
         if (storedName) setName(storedName)
@@ -130,6 +139,7 @@ export default function Rehearsal() {
       call_lang: callLang,
       scenario,
       topic: scenario === "other" ? topic : "",
+      board_key: boardKey,
     }
   }
 
@@ -351,8 +361,17 @@ export default function Rehearsal() {
           <span>Redial</span>
           <small>Wien</small>
         </Link>
-        <Link className="quiet" href="/live">{coach.projector}</Link>
+        {boardKey ? <Link className="quiet" href={`/live?k=${boardKey}`}>{coach.projector}</Link> : <span />}
       </div>
+      {boardKey && origin ? (
+        <div className="room">
+          <QRCodeSVG value={`${origin}/live?k=${boardKey}`} size={92} bgColor="#f3ecdf" fgColor="#1c1612" />
+          <div>
+            <strong>{coach.projector}</strong>
+            <code>{`${origin}/live?k=${boardKey}`}</code>
+          </div>
+        </div>
+      ) : null}
       {phase === "idle" ? (
         <>
           <div className="hero">

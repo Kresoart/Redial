@@ -45,6 +45,7 @@ export type Session = {
   research: Research | null
   report: Report | null
   turns: Turn[]
+  board_key: string
   created_at: string
   updated_at: string
 }
@@ -58,7 +59,8 @@ export type Learner = {
   call_lang: string
   updated_at: string
 }
-export type PublicSession = Omit<Session, "token" | "turns">
+export type PublicSession = Omit<Session, "token" | "turns" | "board_key">
+export type BoardSession = Omit<PublicSession, "caller_id">
 
 export const SCENARIOS = [
   { id: "hausverwaltung", title: "Hausverwaltung", detail: "Deposit, repairs, keys" },

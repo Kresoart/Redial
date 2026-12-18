@@ -1,9 +1,11 @@
 import { connection } from "next/server"
 import { json } from "@/lib/http"
-import { latestBoard, toPublic } from "@/lib/store"
+import { latestForBoard, toBoard } from "@/lib/store"
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection()
-  const session = await latestBoard()
-  return json({ ok: true, session: session ? toPublic(session) : null })
+  const key = new URL(request.url).searchParams.get("k") ?? ""
+  if (!/^[\w-]{16,80}$/.test(key)) return json({ ok: true, session: null })
+  const session = await latestForBoard(key)
+  return json({ ok: true, session: session ? toBoard(session) : null })
 }

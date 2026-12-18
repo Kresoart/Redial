@@ -11,8 +11,10 @@ export default function Board() {
   const [origin, setOrigin] = useState("")
 
   useEffect(() => {
+    const key = new URLSearchParams(window.location.search).get("k") ?? ""
+    if (!/^[\w-]{16,80}$/.test(key)) return
     const pull = () => {
-      fetch("/api/live")
+      fetch(`/api/live?k=${encodeURIComponent(key)}`)
         .then((response) => response.json())
         .then((payload) => {
           setOrigin(window.location.origin)

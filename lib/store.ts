@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import { sql } from "./db"
-import type { Learner, PublicSession, Report, Research, Scene, Session, SessionStatus, Turn } from "./types"
+import type { BoardSession, Learner, PublicSession, Report, Research, Scene, Session, SessionStatus, Turn } from "./types"
 
 type SessionRow = {
   id: string
@@ -17,6 +17,7 @@ type SessionRow = {
   research: unknown
   report: unknown
   turns: unknown
+  board_key: string
   created_at: Date | string
   updated_at: Date | string
 }
@@ -70,6 +71,7 @@ function mapSession(row: SessionRow): Session {
     research: parseJson<Research | null>(row.research, null),
     report: parseJson<Report | null>(row.report, null),
     turns: parseJson<Turn[]>(row.turns, []),
+    board_key: row.board_key ?? "",
     created_at: asIso(row.created_at),
     updated_at: asIso(row.updated_at),
   }
@@ -118,14 +120,33 @@ export function toPublic(session: Session): PublicSession {
   }
 }
 
+export function toBoard(session: Session): BoardSession {
+  const pub = toPublic(session)
+  return {
+    id: pub.id,
+    status: pub.status,
+    sample: pub.sample,
+    coach_lang: pub.coach_lang,
+    call_lang: pub.call_lang,
+    scenario: pub.scenario,
+    topic: pub.topic,
+    name: pub.name,
+    scenes: pub.scenes,
+    research: pub.research,
+    report: pub.report,
+    created_at: pub.created_at,
+    updated_at: pub.updated_at,
+  }
+}
+
 export async function insertSession(session: Session): Promise<Session> {
   await sql(
     `insert into sessions (
       id, token, caller_id, status, sample, coach_lang, call_lang,
-      scenario, topic, name, scenes, research, report, turns, created_at, updated_at
+      scenario, topic, name, scenes, research, report, turns, board_key, created_at, updated_at
     ) values (
       $1, $2, $3, $4, $5, $6, $7,
-      $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15::timestamptz, $16::timestamptz
+      $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::timestamptz, $17::timestamptz
     )`,
     [
       session.id,
@@ -142,6 +163,7 @@ export async function insertSession(session: Session): Promise<Session> {
       session.research ? JSON.stringify(session.research) : null,
       session.report ? JSON.stringify(session.report) : null,
       JSON.stringify(session.turns),
+      session.board_key,
       session.created_at,
       session.updated_at,
     ],
@@ -191,14 +213,19 @@ export async function saveSessionFields(
   return next
 }
 
-export async function latestBoard(): Promise<Session | null> {
+export async function latestForBoard(boardKey: string): Promise<Session | null> {
+  if (!/^[\w-]{16,80}$/.test(boardKey)) return null
   const rows = await sql<SessionRow>(
     `select * from sessions
-     where status <> 'pending'
-        or jsonb_array_length(scenes) > 0
-        or research is not null
+     where board_key = $1
+       and (
+         status <> 'pending'
+         or jsonb_array_length(scenes) > 0
+         or research is not null
+       )
      order by updated_at desc
      limit 1`,
+    [boardKey],
   )
   return rows[0] ? mapSession(rows[0]) : null
 }

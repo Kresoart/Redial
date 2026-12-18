@@ -21,6 +21,7 @@ export type CallerInput = {
   scenario: string
   topic: string
   level: string
+  board_key: string
 }
 
 export function readCaller(body: Record<string, unknown>): CallerInput {
@@ -36,6 +37,7 @@ export function readCaller(body: Record<string, unknown>): CallerInput {
     scenario: scenarioId,
     topic,
     level: clip(body.level, 40),
+    board_key: /^[\w-]{16,80}$/.test(clip(body.board_key, 80)) ? clip(body.board_key, 80) : "",
   }
 }
 
@@ -56,6 +58,7 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
     research: null,
     report: null,
     turns: [],
+    board_key: input.board_key,
     created_at: now,
     updated_at: now,
   }
