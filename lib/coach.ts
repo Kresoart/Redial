@@ -35,7 +35,7 @@ export async function typedTurn(
 You are answering a typed line, not a live voice socket.
 Return JSON: {"reply":"","plan":null,"scene":null,"decision":null,"finished":false}.
 reply is what you say now, coach language plus any call-language line.
-plan is null, or {focus, beats:[{title,goal}]} once, when the call is known and no plan exists yet. Three beats.
+plan is null, or {focus, beats:[{title,goal}]} once, when the call is known and no plan exists yet. Two short beats only.
 scene is null, or {title, key_sentence, mistakes:[{said,correct,note}], new_words:[{word,meaning}]} when a beat just finished.
 decision is null, or {move, beat, line, reason} when a beat just finished. move is drill_line, retry_beat, next_beat, or ready.
 finished is true only after decision.move is ready and the caller agrees to stop. Do not set finished after the first beat.

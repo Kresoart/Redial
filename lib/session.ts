@@ -109,9 +109,8 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
     ]
     session.plan = {
       beats: [
-        { title: "Opening", goal: "Say who you are and why you are calling." },
-        { title: "The ask", goal: "Name the problem and what you need." },
-        { title: "If they refuse", goal: "Ask what to do next." },
+        { title: "Opening", goal: "Say why you are calling." },
+        { title: "The ask", goal: "Say what you need." },
       ],
       focus: call.lines.better,
     }
@@ -183,10 +182,10 @@ export function parsePlan(body: Record<string, unknown>): CallPlan | null {
       if (!row) return null
       const title = clip(row.title, 80)
       if (!title) return null
-      return { title, goal: clip(row.goal, 180) }
+      return { title, goal: clip(row.goal, 80) }
     })
     .filter((item) => item !== null)
-    .slice(0, 3)
+    .slice(0, 2)
   if (!beats.length) return null
   return { beats, focus: clip(body.focus, 180) }
 }
@@ -194,7 +193,7 @@ export function parsePlan(body: Record<string, unknown>): CallPlan | null {
 export function parseDecision(body: Record<string, unknown>): Decision {
   const named = clip(body.move, 20)
   const move = MOVES.find((item) => item === named) ?? "retry_beat"
-  const beat = Math.min(3, Math.max(1, Math.round(Number(body.beat) || 1)))
+  const beat = Math.min(2, Math.max(1, Math.round(Number(body.beat) || 1)))
   return {
     move,
     beat,
@@ -319,8 +318,8 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
       : "They have not said what the call is about. Do not suggest a topic and do not invent the situation.",
     weakSpots.length ? `They slipped on this before: ${weakSpots.join("; ")}. Put that line in make_plan focus and make it beat 1.` : "",
     session.topic
-      ? "Greet them in the coach language in one sentence."
-      : "Greet them in the coach language in one sentence, then ask what call they want to practice. Wait for the answer before you play the other person. Do not invent the situation.",
+      ? "Do not greet. The first words are the other person's opening line."
+      : "Ask what call they want to practice, in one short question. Wait for the answer before you play the other person. Do not invent the situation.",
     !session.lookup
       ? "Lookup is off. Do not call research_call. Do not invent office facts."
       : session.topic
@@ -328,14 +327,14 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
           ? "A lookup is already running. Do not call research_call and do not wait for it. Greet them and start the rehearsal now. If a background note brings facts later, use them from then on. Do not announce the search."
           : "This is small talk. Do not call research_call."
         : "After they name the call, call research_call once if it is an office, a landlord, or a city office. It returns at once. Keep talking. If a background note brings facts later, use them. If it is small talk or an order, do not call research_call.",
-    "If the call is already known, speak immediately as the other person. One opening line, in the call language. Call make_plan in that same turn, and do not say the plan out loud. Three beats only: the opening, the ask, and what to say if they refuse.",
+    "If the call is already known, speak immediately as the other person. One opening line, in the call language. Call make_plan in that same turn. The plan is two beats only: the opening, then the ask. Each beat is a few words. Do not say the plan out loud.",
     "If the call is not known yet, ask one short question in the coach language, then play the other person as soon as they answer. One question at a time. Stay inside the current beat.",
     "Answer as soon as they finish a sentence. A stutter or a filler in the middle of a sentence, such as eh, um, ähm, uh, or erm, is not the end of their turn. Do not sit in silence. If they need time to think, they pause the call.",
     "The goal is the real call. Do not finish after one try, and do not play the whole call in one go.",
     "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the beat.",
     "When the beat ends, step out of the role. Call save_scene, then call choose_next. Do not ask them what to do. The tool decides.",
     "Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
-    "choose_next.move is drill_line, retry_beat, next_beat, or ready. line is the best version in the call language, or empty. reason is one short sentence in the coach language. beat is 1, 2, or 3.",
+    "choose_next.move is drill_line, retry_beat, next_beat, or ready. line is the best version in the call language, or empty. reason is one short sentence in the coach language. beat is 1 or 2.",
     "After the tool returns, say that decision in the coach language. If line is set, say it once. Then do exactly what the tool said: drill only that line, replay the beat, play the next beat, or ask if they want the sheet.",
     "If they ask for a different next step, call choose_next again with that move, then follow the new result.",
     "Call finish_session only after move ready and they agree, or when they say goodbye for real. A finished beat is not goodbye.",
@@ -364,7 +363,7 @@ export function voiceTools() {
     {
       type: "function",
       name: "make_plan",
-      description: "Store three beats for this call. Call once when the topic is known. Do not wait to speak. The caller should already be hearing the other person.",
+      description: "Store two short beats: the opening, then the ask. Titles are a few words. Goals are one short sentence. Do not wait to speak, and do not read the plan aloud.",
       parameters: {
         type: "object",
         properties: {
@@ -392,7 +391,7 @@ export function voiceTools() {
         type: "object",
         properties: {
           move: { type: "string", enum: ["drill_line", "retry_beat", "next_beat", "ready"] },
-          beat: { type: "number", description: "1, 2, or 3." },
+          beat: { type: "number", description: "1 or 2." },
           line: { type: "string", description: "The best version of the weak line, in the call language. Empty if none." },
           reason: { type: "string", description: "One short sentence in the coach language." },
         },
