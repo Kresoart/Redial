@@ -39,6 +39,37 @@ button { cursor: pointer; }
   margin: 0;
 }
 .lede { font-size: 20px; max-width: 36ch; line-height: 1.4; }
+.voice { display: inline-flex; align-items: center; gap: 10px; margin-right: 10px; vertical-align: middle; }
+.orb {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe7d2, var(--red) 42%, #6a2418 78%);
+}
+.voice.live .orb { animation: pulse 1.15s ease-in-out infinite; }
+.wave { display: flex; align-items: center; gap: 3px; height: 28px; }
+.wave i {
+  display: block;
+  width: 3px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--red);
+}
+.voice.live .wave i { animation: bar 0.9s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(216, 74, 47, 0.25); }
+  50% { transform: scale(1.08); box-shadow: 0 0 22px 6px rgba(216, 74, 47, 0.35); }
+}
+@keyframes bar {
+  0%, 100% { height: 6px; }
+  50% { height: 26px; }
+}
+.live-status { display: flex; align-items: center; gap: 16px; }
+.live-status h1 { margin: 0; }
+.transcript { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 18px; max-width: 70ch; }
+.transcript p { margin: 0; font-size: clamp(18px, 2.4vw, 28px); line-height: 1.3; }
+.transcript .you { color: #b5a38e; }
+.transcript .agent { color: #f6efe4; }
 .mode { margin-top: 28px; }
 .mode a { color: var(--muted); }
 .watch-invite {

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { PcmPlayer, startMic } from "./audio"
+import VoiceMark from "./orb"
 import { LANGUAGES, language, withName } from "@/lib/languages"
 import { SCENARIOS } from "@/lib/types"
 import type { PublicSession } from "@/lib/types"
@@ -32,6 +33,7 @@ export default function Rehearsal() {
   const token = useRef("")
   const sessionId = useRef("")
   const partial = useRef("")
+  const captionTimer = useRef(0)
 
   const coach = language(coachLang, "en")
   const call = language(callLang, "en")
@@ -216,15 +218,23 @@ export default function Rehearsal() {
       if (type === "response.output_audio_transcript.delta" || type === "response.audio_transcript.delta") {
         partial.current += typeof event.delta === "string" ? event.delta : ""
         setCaptions((current) => upsertPartial(current, partial.current))
+        shareLine("assistant", partial.current, true)
       }
       if (type === "response.output_audio_transcript.done" || type === "response.audio_transcript.done") {
         const text = typeof event.transcript === "string" ? event.transcript : partial.current
         partial.current = ""
-        if (text) setCaptions((current) => commitAgent(current, text))
+        if (text) {
+          setCaptions((current) => commitAgent(current, text))
+          shareLine("assistant", text, false)
+        }
+        setNotice(coach.listening)
       }
       if (type === "conversation.item.input_audio_transcription.completed") {
         const text = typeof event.transcript === "string" ? event.transcript : ""
-        if (text) setCaptions((current) => [...current, { role: "you", text }])
+        if (text) {
+          setCaptions((current) => [...current, { role: "you", text }])
+          shareLine("user", text, false)
+        }
       }
       if (type === "response.function_call_arguments.done") {
         void handleTool(ws, event, resume)
@@ -245,6 +255,24 @@ export default function Rehearsal() {
       stopMic.current = null
       socket.current = null
     }
+  }
+
+  function shareLine(role: "user" | "assistant", text: string, partialLine: boolean) {
+    const send = () => {
+      if (!sessionId.current || !token.current || !text.trim()) return
+      void fetch("/api/caption", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-session-token": token.current },
+        body: JSON.stringify({ session_id: sessionId.current, role, text }),
+      })
+    }
+    if (!partialLine) {
+      window.clearTimeout(captionTimer.current)
+      send()
+      return
+    }
+    window.clearTimeout(captionTimer.current)
+    captionTimer.current = window.setTimeout(send, 400)
   }
 
   async function armMic(audio: AudioContext, ws: WebSocket) {
@@ -303,6 +331,7 @@ export default function Rehearsal() {
     if (!text) return
     setDraft("")
     setCaptions((current) => [...current, { role: "you", text }])
+    shareLine("user", text, false)
     const ws = socket.current
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({
@@ -409,7 +438,7 @@ export default function Rehearsal() {
       ) : (
         <section className="stage">
           <div className="status">
-            <strong><span className={notice === coach.speaking ? "dot talk" : "dot"} />{notice || coach.connecting}</strong>
+            <strong><VoiceMark live={notice === coach.speaking} />{notice || coach.connecting}</strong>
             {phase !== "done" ? <button className="ghost" type="button" onClick={() => void hangUp()}>{coach.hangUp}</button> : null}
           </div>
           {board?.research?.facts?.length ? (

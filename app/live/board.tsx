@@ -4,12 +4,14 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
 import { language } from "@/lib/languages"
-import type { PublicSession } from "@/lib/types"
+import type { BoardSession } from "@/lib/types"
+import VoiceMark from "../orb"
 
 export default function Board({ watch = false }: { watch?: boolean }) {
-  const [session, setSession] = useState<PublicSession | null>(null)
+  const [session, setSession] = useState<BoardSession | null>(null)
   const [origin, setOrigin] = useState("")
   const [boardKey, setBoardKey] = useState("")
+  const [now, setNow] = useState(0)
 
   useEffect(() => {
     const joined = new URLSearchParams(window.location.search).get("k") ?? ""
@@ -32,14 +34,21 @@ export default function Board({ watch = false }: { watch?: boolean }) {
         })
     }
     pull()
-    const timer = window.setInterval(pull, 2000)
-    return () => window.clearInterval(timer)
+    const timer = window.setInterval(pull, 1000)
+    const clock = window.setInterval(() => setNow(Date.now()), 500)
+    return () => {
+      window.clearInterval(timer)
+      window.clearInterval(clock)
+    }
   }, [watch])
 
   const coach = language(session?.coach_lang, "en")
   const call = language(session?.call_lang, "en")
   const corrections = session?.scenes.flatMap((scene) => scene.mistakes.map((mistake) => ({ ...mistake, title: scene.title }))) ?? []
   const report = session?.status === "done" && origin ? `${origin}/s/${session.id}` : ""
+  const turns = session?.turns ?? []
+  const latest = turns[turns.length - 1]
+  const speaking = latest?.role === "assistant" && now - Date.parse(session?.updated_at || "") < 3500
 
   return (
     <main className="live">
@@ -62,7 +71,15 @@ export default function Board({ watch = false }: { watch?: boolean }) {
       ) : null}
       {!session ? <h1 className="wait">{watch ? "Waiting for the phone" : coach.headings.waiting}</h1> : (
         <>
-          <h1>{session.topic || "Redial"} {session.sample ? <small>{coach.headings.sample}</small> : null}</h1>
+          <div className="live-status">
+            <VoiceMark live={speaking} />
+            <h1>{session.topic || "Redial"} {session.sample ? <small>{coach.headings.sample}</small> : null}</h1>
+          </div>
+          <div className="transcript">
+            {turns.length ? turns.map((turn, index) => (
+              <p key={`${turn.role}-${index}`} className={turn.role === "user" ? "you" : "agent"} dir={turn.role === "user" ? call.dir : coach.dir}>{turn.text}</p>
+            )) : <p className="you">…</p>}
+          </div>
           <div className="board">
             <aside className="panel">
               <h2>{coach.headings.facts}</h2>

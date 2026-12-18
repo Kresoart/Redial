@@ -255,6 +255,7 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
         ? "This is an official or admin call. Call research_call once before you play the other person. If it returns ok false, continue without facts."
         : "This is small talk. Do not call research_call.",
     "Play the other person in the call language. One question at a time.",
+    "A stutter, a false start, or a filler such as eh, um, ähm, uh, or erm is not the end of their turn. Stay quiet and let them finish. If they go silent for a long time, offer one short bit of help in the coach language, then wait again.",
     "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the call.",
     "After each scene, call save_scene. Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
     "When they are done or say goodbye, call finish_session, then tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
@@ -324,7 +325,7 @@ export function sessionUpdate(session: Session, weakSpots: string[]) {
   return {
     voice: "eve",
     instructions: voiceInstructions(session, weakSpots),
-    turn_detection: { type: "server_vad" },
+    turn_detection: { type: "server_vad", threshold: 0.5, prefix_padding_ms: 400, silence_duration_ms: 3200 },
     audio: {
       input: {
         format: { type: "audio/pcm", rate: 24000 },
@@ -337,6 +338,17 @@ export function sessionUpdate(session: Session, weakSpots: string[]) {
     },
     tools: voiceTools(),
   }
+}
+
+export async function noteCaption(session: Session, role: "user" | "assistant", text: string) {
+  const line = clip(text, 500)
+  if (!line) return
+  const current = (await findSession(session.id)) ?? session
+  const turns = [...current.turns]
+  const last = turns[turns.length - 1]
+  if (last?.role === role) turns[turns.length - 1] = { role, text: line }
+  else turns.push({ role, text: line })
+  await saveSessionFields(current.id, { turns: turns.slice(-24) })
 }
 
 export async function addTurn(session: Session, role: "user" | "assistant", text: string) {

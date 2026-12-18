@@ -138,6 +138,7 @@ export function toBoard(session: Session): BoardSession {
     report: pub.report,
     created_at: pub.created_at,
     updated_at: pub.updated_at,
+    turns: session.turns,
   }
 }
 

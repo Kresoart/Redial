@@ -61,7 +61,7 @@ export type Learner = {
   updated_at: string
 }
 export type PublicSession = Omit<Session, "token" | "turns" | "board_key">
-export type BoardSession = Omit<PublicSession, "caller_id">
+export type BoardSession = Omit<PublicSession, "caller_id"> & { turns: Turn[] }
 
 export const SCENARIOS = [
   { id: "hausverwaltung", title: "Hausverwaltung", detail: "Deposit, repairs, keys" },
