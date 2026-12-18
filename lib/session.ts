@@ -319,11 +319,11 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
       : "Greet them in the coach language in one sentence, then ask what call they want to practice. Wait for the answer before you play the other person. Do not invent the situation.",
     !session.lookup
       ? "Lookup is off. Do not call research_call. Do not invent office facts."
-      : !session.topic
-        ? "After they name the call, call research_call once if it is an office, a landlord, or a city office. If it is small talk or an order, do not call research_call. If research_call returns ok false, continue without facts."
-        : office
-          ? "This is an official or admin call. Call research_call once before you plan. If it returns ok false, continue without facts."
-          : "This is small talk. Do not call research_call.",
+      : session.topic
+        ? office
+          ? "A lookup is already running. Do not call research_call and do not wait for it. Greet them and start the rehearsal now. If a background note brings facts later, use them from then on. Do not announce the search."
+          : "This is small talk. Do not call research_call."
+        : "After they name the call, call research_call once if it is an office, a landlord, or a city office. It returns at once. Keep talking. If a background note brings facts later, use them. If it is small talk or an order, do not call research_call.",
     "Once you know the call, call make_plan once, before you play anyone. Three beats only: the opening, the ask, and what to say if they refuse.",
     "Then say the plan in one sentence in the coach language and play only beat 1. One question at a time. Stay inside the current beat.",
     "A stutter, a false start, or a filler such as eh, um, ähm, uh, or erm is not the end of their turn. Stay quiet and let them finish. If they go silent for a long time, offer one short bit of help in the coach language, then wait again.",
@@ -348,7 +348,7 @@ export function voiceTools() {
     {
       type: "function",
       name: "research_call",
-      description: "Look up what the caller should know before an official Vienna phone call. Skip for small talk and a sausage stand.",
+      description: "Start a lookup for an official Vienna call. It returns immediately. Keep talking. Skip for small talk and a sausage stand. Do not call it if a lookup is already running.",
       parameters: {
         type: "object",
         properties: { topic: { type: "string", description: "What the caller needs to do, in a few words." } },

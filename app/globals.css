@@ -130,6 +130,7 @@ input, select {
 
 .stage { margin-top: 22px; display: grid; gap: 14px; }
 .status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.status .note { margin-left: 8px; }
 .dot { width: 10px; height: 10px; border-radius: 99px; background: var(--moss); display: inline-block; margin-right: 8px; }
 .dot.talk { background: var(--red); }
 .captions { display: grid; gap: 8px; }

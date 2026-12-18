@@ -41,8 +41,8 @@ export async function POST(request: Request) {
     ws_url: "wss://api.grok.com/v1/realtime?model=grok-voice-latest",
     session_update: sessionUpdate(session, weak),
     kickoff: session.topic
-      ? session.lookup
-        ? "The caller just picked up. Greet them in one sentence, call research_call, call make_plan, then play only beat 1."
+      ? session.lookup && session.scenario !== "wuerstelstand"
+        ? "The caller just picked up. Greet them in one sentence, call make_plan, then play only beat 1. A lookup is already running. Do not call research_call and do not wait."
         : "The caller just picked up. Greet them in one sentence, call make_plan, then play only beat 1. Do not call research_call."
       : "The caller just picked up. Greet them in one sentence and ask what call they want to practice. Do not invent the situation. After they name it, call make_plan and play only beat 1.",
   })

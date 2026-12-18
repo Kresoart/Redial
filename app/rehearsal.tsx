@@ -26,6 +26,7 @@ export default function Rehearsal() {
   const [draft, setDraft] = useState("")
   const [board, setBoard] = useState<PublicSession | null>(null)
   const [reportPath, setReportPath] = useState("")
+  const [searching, setSearching] = useState(false)
   const [boardKey, setBoardKey] = useState("")
   const [secret, setSecret] = useState("")
   const socket = useRef<WebSocket | null>(null)
@@ -35,6 +36,8 @@ export default function Rehearsal() {
   const sessionId = useRef("")
   const partial = useRef("")
   const captionTimer = useRef(0)
+  const lookupSent = useRef(false)
+  const pendingFacts = useRef("")
 
   const coach = language(coachLang, "en")
   const call = language(callLang, "en")
@@ -177,6 +180,7 @@ export default function Rehearsal() {
       setNotice(coach.needKey)
       return
     }
+    if (lookup && topic.trim() && scenario !== "wuerstelstand") beginLookup(topic)
     connect(body, audio)
   }
 
@@ -207,6 +211,13 @@ export default function Rehearsal() {
           item: { type: "message", role: "user", content: [{ type: "input_text", text: body.kickoff }] },
         }))
         ws.send(JSON.stringify({ type: "response.create" }))
+        if (pendingFacts.current) {
+          ws.send(JSON.stringify({
+            type: "conversation.item.create",
+            item: { type: "message", role: "user", content: [{ type: "input_text", text: pendingFacts.current }] },
+          }))
+          pendingFacts.current = ""
+        }
       }
       if (type === "input_audio_buffer.speech_started") {
         player.current?.stop()
@@ -289,6 +300,40 @@ export default function Rehearsal() {
     }
   }
 
+  function beginLookup(topicText: string) {
+    if (lookupSent.current || !sessionId.current || !token.current) return
+    lookupSent.current = true
+    setSearching(true)
+    void fetch("/api/research_call", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-session-token": token.current },
+      body: JSON.stringify({ session_id: sessionId.current, topic: topicText }),
+    })
+      .then((response) => response.json())
+      .then((result) => {
+        setSearching(false)
+        refreshBoard()
+        deliverFacts(result)
+      })
+      .catch(() => setSearching(false))
+  }
+
+  function deliverFacts(result: { ok?: boolean; facts?: string[]; what_to_have_ready?: string[] }) {
+    if (!result?.ok) return
+    const facts = [...(result.facts ?? []), ...(result.what_to_have_ready ?? [])].filter(Boolean).slice(0, 6)
+    if (!facts.length) return
+    const text = `Background note, not the caller. Office facts are ready. Use them from now on. Do not announce the search and do not stop to read them all. ${facts.join(" ")}`
+    const ws = socket.current
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      pendingFacts.current = text
+      return
+    }
+    ws.send(JSON.stringify({
+      type: "conversation.item.create",
+      item: { type: "message", role: "user", content: [{ type: "input_text", text }] },
+    }))
+  }
+
   async function handleTool(ws: WebSocket, event: Record<string, unknown>, resume: () => void) {
     const toolName = String(event.name || "")
     let args: Record<string, unknown> = {}
@@ -297,7 +342,17 @@ export default function Rehearsal() {
     } catch {
       args = {}
     }
-    if (toolName === "research_call") setNotice(coach.lookingUp)
+    if (toolName === "research_call") {
+      beginLookup(String(args.topic || topic))
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "conversation.item.create",
+          item: { type: "function_call_output", call_id: event.call_id, output: JSON.stringify({ ok: true, pending: true }) },
+        }))
+        resume()
+      }
+      return
+    }
     const path =
       toolName === "save_scene"
         ? "/api/save_scene"
@@ -452,6 +507,7 @@ export default function Rehearsal() {
         <section className="stage">
           <div className="status">
             <strong><VoiceMark live={notice === coach.speaking} />{notice || coach.connecting}</strong>
+            {searching ? <span className="note">{coach.lookingUp}</span> : null}
             {phase !== "done" ? <button className="ghost" type="button" onClick={() => void hangUp()}>{coach.hangUp}</button> : null}
           </div>
           {board?.plan?.beats.length ? (
