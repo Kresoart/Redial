@@ -180,24 +180,27 @@ textarea {
 .warn { color: var(--red); margin: 0; font-size: 14px; }
 
 .call {
-  width: min(420px, 100%);
+  width: min(390px, 100%);
   min-height: 100vh;
   margin: 0 auto;
-  padding: 28px 21px 24px;
+  padding: 42px 22px 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
-.call h2 { margin: 8px 0 0; font-family: var(--display); font-weight: 500; font-size: 21px; letter-spacing: -0.03em; text-align: center; }
-.wave { width: min(288px, 100%); height: auto; filter: drop-shadow(0 0 6px rgba(102, 17, 221, 0.35)); }
-.wave.tall { height: 180px; }
-.timer { margin: 0; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.caption, .tip { width: 100%; padding: 16px 18px; margin-top: 14px; }
-.caption strong { display: block; font-size: 19px; line-height: 1.35; }
-.caption em, .muted { display: block; margin-top: 8px; color: var(--muted); font-style: normal; font-size: 15px; line-height: 1.4; }
-.tip { background: var(--tip); border: 1px solid var(--tip-line); border-radius: 21px; font-size: 16px; line-height: 1.4; }
+.call h2 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 22px; letter-spacing: -0.03em; text-align: center; line-height: 1.15; }
+.wave { width: min(280px, 86%); height: auto; filter: drop-shadow(0 0 8px rgba(102, 17, 221, 0.28)); }
+.wave.tall { height: 128px; margin: 28px 0 6px; }
+.timer { margin: 10px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.caption, .tip { width: 100%; padding: 16px 18px; }
+.caption { margin-top: 28px; border-radius: 22px; }
+.caption strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.caption .gloss, .muted { display: block; margin-top: 8px; color: var(--muted); font-style: normal; font-size: 15px; line-height: 1.4; }
+.caption .gloss { margin-top: 10px; }
+.tip { margin-top: 12px; background: var(--tip); border: 1px solid var(--tip-line); border-radius: 18px; font-size: 15px; line-height: 1.45; }
+.tip b { font-weight: 700; }
 .tip s { color: var(--wrong); }
-.controls { margin-top: auto; padding-top: 22px; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.controls { margin-top: auto; padding: 36px 0 8px; display: flex; align-items: center; justify-content: center; gap: 28px; }
 .round {
   width: 60px;
   height: 60px;

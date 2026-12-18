@@ -362,7 +362,7 @@ export default function Rehearsal() {
     }
     ws.send(JSON.stringify({
       type: "session.update",
-      session: { turn_detection: { type: "server_vad", threshold: 0.5, prefix_padding_ms: 400, silence_duration_ms: 3200 } },
+      session: { turn_detection: { type: "server_vad", threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 700 } },
     }))
   }
 
@@ -482,10 +482,10 @@ export default function Rehearsal() {
 
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`
   const lastAgent = [...captions].reverse().find((caption) => caption.role === "agent")
-  const spoken = (lastAgent?.text || "").replace(/…$/, "")
+  const heard = splitCaption((lastAgent?.text || "").replace(/…$/, ""))
   const mistake = board?.scenes.flatMap((scene) => scene.mistakes).at(-1)
   const mode: WaveMode = paused ? "paused" : notice === coach.speaking ? "speaking" : phase === "connecting" ? "thinking" : "listening"
-  const title = topic.trim() || "The call"
+  const title = shortTitle(topic)
 
   return phase === "idle" ? (
     <main className="phone" dir={coach.dir} lang={coach.id}>
@@ -557,15 +557,16 @@ export default function Rehearsal() {
       <Waveform mode={mode} level={level} tall />
       <p className="timer">{clock}</p>
       {searching ? <p className="sub">Looking up the office pages.</p> : null}
-      {showCaptions && spoken ? (
-        <article className="card caption" dir={call.dir} lang={call.id}>
-          <strong>{spoken}</strong>
+      {showCaptions && heard.line ? (
+        <article className="card caption">
+          <strong dir={call.dir} lang={call.id}>{heard.line}</strong>
+          {heard.gloss ? <span className="gloss" dir={coach.dir} lang={coach.id}>{heard.gloss}</span> : null}
         </article>
       ) : null}
       {mistake?.correct ? (
         <article className="tip" dir={call.dir} lang={call.id}>
-          Use this: <b>{mistake.correct}</b>
-          {mistake.said ? <> , not <s>{mistake.said}</s></> : null}
+          Use <b>„{mistake.correct}“</b>
+          {mistake.said ? <>, not <s>„{mistake.said}“</s></> : null}
         </article>
       ) : null}
       <div className="controls">
@@ -573,7 +574,7 @@ export default function Rehearsal() {
           <PauseIcon />
         </button>
         <button className="hang" type="button" aria-label="Hang up" onClick={() => void hangUp()}>
-          <PhoneIcon />
+          <PhoneIcon large />
         </button>
         <button className={showCaptions ? "round on" : "round"} type="button" aria-label="Captions" onClick={() => setShowCaptions((value) => !value)}>
           <CaptionIcon />
@@ -601,9 +602,10 @@ export default function Rehearsal() {
   )
 }
 
-function PhoneIcon() {
+function PhoneIcon({ large = false }: { large?: boolean }) {
+  const size = large ? 28 : 18
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M7 3h3l1.5 4-2 1.2a12 12 0 0 0 6.3 6.3L17 12.5 21 14v3a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3h2Z" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   )
@@ -625,6 +627,21 @@ function CaptionIcon() {
       <path d="M7 12h6M7 15h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   )
+}
+
+function shortTitle(topic: string): string {
+  const text = topic.trim()
+  if (!text) return "The call"
+  const first = text.split(/[.!?]/)[0].trim()
+  if (first.length <= 28) return first
+  return first.slice(0, 28).replace(/\s+\S*$/, "")
+}
+
+function splitCaption(text: string): { line: string; gloss: string } {
+  const clean = text.trim()
+  const match = clean.match(/^(.+?[.!?])\s+(.+)$/)
+  if (!match || match[2].trim().length < 8) return { line: clean, gloss: "" }
+  return { line: match[1].trim(), gloss: match[2].trim() }
 }
 
 function upsertPartial(captions: Caption[], text: string): Caption[] {

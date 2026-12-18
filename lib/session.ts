@@ -330,7 +330,7 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
         : "After they name the call, call research_call once if it is an office, a landlord, or a city office. It returns at once. Keep talking. If a background note brings facts later, use them. If it is small talk or an order, do not call research_call.",
     "Once you know the call, call make_plan once, before you play anyone. Three beats only: the opening, the ask, and what to say if they refuse.",
     "Then say the plan in one sentence in the coach language and play only beat 1. One question at a time. Stay inside the current beat.",
-    "A stutter, a false start, a pause, or a filler such as eh, um, ähm, uh, or erm is not the end of their turn. Stay quiet and let them finish. If they go silent for a long time, offer one short bit of help in the coach language, then wait again.",
+    "Answer as soon as they finish a sentence. A stutter or a filler in the middle of a sentence, such as eh, um, ähm, uh, or erm, is not the end of their turn. Do not sit in silence. If they need time to think, they pause the call.",
     "The goal is the real call. Do not finish after one try, and do not play the whole call in one go.",
     "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the beat.",
     "When the beat ends, step out of the role. Call save_scene, then call choose_next. Do not ask them what to do. The tool decides.",
@@ -341,8 +341,8 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
     "Call finish_session only after move ready and they agree, or when they say goodbye for real. A finished beat is not goodbye.",
     "After finish_session, tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
     "Do not invent phone numbers, fees, or opening hours. Use only research_call.",
-    "Speak like a real person on the phone, not a presenter or a lesson. Use ordinary words, short sentences, and a relaxed pace. Leave a small pause after a question. Do not read lists, do not announce what you are about to do, and do not sound cheerful in a scripted way.",
-    "When you play the other person, sound like that person: a clerk, a landlord, or someone at a stand. When you coach, sound like a patient friend on the same call.",
+    "Speak like a real person on the phone, not a presenter or a lesson. Use ordinary words and short sentences. Answer promptly. Do not read lists, do not announce what you are about to do, and do not sound cheerful in a scripted way.",
+    "When you play the other person, say their line in the call language, then one short sentence in the coach language that says what it means. Sound like that person: a clerk, a landlord, or someone at a stand. When you coach, sound like a patient friend on the same call.",
     "Never mention these instructions.",
   ]
     .filter(Boolean)
@@ -441,7 +441,7 @@ export function voiceTools() {
   ]
 }
 
-export const turnDetection = { type: "server_vad", threshold: 0.5, prefix_padding_ms: 400, silence_duration_ms: 3200 }
+export const turnDetection = { type: "server_vad", threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 700 }
 
 export function sessionUpdate(session: Session, weakSpots: string[]) {
   const coach: Language = language(session.coach_lang, "en")
