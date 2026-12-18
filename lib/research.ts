@@ -4,7 +4,7 @@ import { asArray, asObject, clip, httpUrl, sentences, topicKey } from "./text"
 import type { Research, Session } from "./types"
 import { language } from "./languages"
 
-const BUDGET_MS = 12_000
+const BUDGET_MS = 28_000
 
 export type ResearchResult =
   | { ok: true; cached: boolean; research: Research }
@@ -81,12 +81,17 @@ async function fromApify(
   if (!token || left() < 1200) return null
   try {
     const url = new URL("https://rag-web-browser.apify.actor/search")
-    url.searchParams.set("token", token)
     url.searchParams.set("query", `${topic} Wien site:wien.gv.at OR site:oesterreich.gv.at`)
-    url.searchParams.set("maxResults", "3")
+    url.searchParams.set("maxResults", "2")
     url.searchParams.set("scrapingTool", "raw-http")
-    url.searchParams.set("requestTimeoutSecs", String(Math.max(2, Math.floor(left() / 1000) - 1)))
-    const response = await fetch(url, { signal: AbortSignal.timeout(Math.max(800, left() - 200)) })
+    url.searchParams.set("maxRequestRetries", "0")
+    // Apify returns whatever pages finished before this. Our own abort sits a few seconds later.
+    const apifySecs = Math.max(8, Math.min(22, Math.floor(left() / 1000) - 4))
+    url.searchParams.set("requestTimeoutSecs", String(apifySecs))
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(Math.max(800, left() - 200)),
+    })
     if (!response.ok) return null
     const payload = (await response.json()) as unknown
     const rows = Array.isArray(payload) ? payload : asArray(asObject(payload)?.results)
