@@ -10,7 +10,7 @@ In a new language, phone calls are the hardest part. You have no gestures, no li
 
 ## What it does
 
-Open Redial, pick the language you speak and the language of the call (you start in English, the call starts in German), then choose the call: Hausverwaltung, Magistrat, Würstelstand, or your own.
+Open Redial, pick the language you speak and the language of the call (the first menu opens on English, the second menu opens on German), then choose the call: Hausverwaltung, Magistrat, Würstelstand, or your own.
 
 1. **Plays the other side.** Grok Voice is the clerk, the landlord, or the stand, one question at a time.
 2. **Corrects you in the moment.** The right line is in the call language. The short explanation is in the language you speak.

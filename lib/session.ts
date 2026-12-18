@@ -28,7 +28,8 @@ export function readCaller(body: Record<string, unknown>): CallerInput {
   const scenario = clip(body.scenario, 40) || "other"
   const known = ["hausverwaltung", "magistrat", "wuerstelstand", "other"]
   const scenarioId = known.includes(scenario) ? scenario : "other"
-  const topic = clip(body.topic, 180) || scenarioTitle(scenarioId)
+  const typed = clip(body.topic, 180)
+  const topic = typed || (scenarioId === "other" ? "" : scenarioTitle(scenarioId))
   return {
     caller_id: clip(body.caller_id, 80).replace(/[^\w.+@:-]/g, "") || newId(),
     name: clip(body.name, 80),
@@ -237,12 +238,18 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
     call.id === "de"
       ? "For German lines, use Austrian usage. Sie at an office. Du only at a Würstelstand. Prefer Jänner, Stiege, Top, Meldezettel, Kaution. Servus only at the stand."
       : "Keep German office words (Meldezettel, Kaution, Magistrat) when a Vienna clerk would say them, and translate them in the coach language.",
-    `They are rehearsing: ${session.topic}.`,
+    session.topic
+      ? `They are rehearsing: ${session.topic}.`
+      : "They have not said what the call is about. Do not suggest a topic and do not invent the situation.",
     weakSpots.length ? `They often slip on: ${weakSpots.join("; ")}. Watch for those.` : "",
-    "Greet them in the coach language in one sentence, then start the rehearsal.",
-    office
-      ? "This is an official or admin call. Call research_call once before you play the other person. If it returns ok false, continue without facts."
-      : "This is small talk. Do not call research_call.",
+    session.topic
+      ? "Greet them in the coach language in one sentence, then start the rehearsal."
+      : "Greet them in the coach language in one sentence, then ask what call they want to practice. Wait for the answer before you play the other person.",
+    !session.topic
+      ? "After they name the call, call research_call once if it is an office, a landlord, or a city office. If it is small talk or an order, do not call research_call. If research_call returns ok false, continue without facts."
+      : office
+        ? "This is an official or admin call. Call research_call once before you play the other person. If it returns ok false, continue without facts."
+        : "This is small talk. Do not call research_call.",
     "Play the other person in the call language. One question at a time.",
     "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the call.",
     "After each scene, call save_scene. Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",

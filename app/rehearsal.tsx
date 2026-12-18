@@ -16,7 +16,7 @@ export default function Rehearsal() {
   const [name, setName] = useState("")
   const [coachLang, setCoachLang] = useState("en")
   const [callLang, setCallLang] = useState("de")
-  const [scenario, setScenario] = useState("hausverwaltung")
+  const [scenario, setScenario] = useState("")
   const [topic, setTopic] = useState("")
   const [welcome, setWelcome] = useState("")
   const [phase, setPhase] = useState<Phase>("idle")
@@ -44,7 +44,7 @@ export default function Rehearsal() {
     const storedBoard = localStorage.getItem("redial.board") || crypto.randomUUID()
     localStorage.setItem("redial.board", storedBoard)
     const storedCoach = localStorage.getItem("redial.coach") || localStorage.getItem("generalprobe.coach")
-    const storedCall = localStorage.getItem("redial.call") || localStorage.getItem("generalprobe.call")
+    const storedCall = localStorage.getItem("redial.callIn")
     const storedName = localStorage.getItem("redial.name") || localStorage.getItem("generalprobe.name") || ""
 
     fetch(`/api/learner?caller_id=${encodeURIComponent(storedCaller)}`)
@@ -57,7 +57,6 @@ export default function Rehearsal() {
         if (storedCoach) setCoachLang(storedCoach)
         else if (payload?.seen_before && payload.coach_lang) setCoachLang(payload.coach_lang)
         if (storedCall) setCallLang(storedCall)
-        else if (payload?.seen_before && payload.call_lang) setCallLang(payload.call_lang)
         if (storedName) setName(storedName)
         else if (payload?.seen_before && payload.name) setName(payload.name)
         if (payload?.seen_before) {
@@ -105,7 +104,7 @@ export default function Rehearsal() {
 
   function remember() {
     localStorage.setItem("redial.coach", coachLang)
-    localStorage.setItem("redial.call", callLang)
+    localStorage.setItem("redial.callIn", callLang)
     localStorage.setItem("redial.name", name)
   }
 
@@ -137,8 +136,8 @@ export default function Rehearsal() {
       name,
       coach_lang: coachLang,
       call_lang: callLang,
-      scenario,
-      topic: scenario === "other" ? topic : "",
+      scenario: scenario || "other",
+      topic,
       board_key: boardKey,
     }
   }
@@ -398,20 +397,18 @@ export default function Rehearsal() {
             <span>{coach.yourName}</span>
             <input value={name} placeholder={coach.nameHint} onChange={(event) => setName(event.target.value)} />
           </label>
+          <label className="field" style={{ marginTop: 16 }}>
+            <span>{coach.about}</span>
+            <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder={coach.aboutHint} />
+          </label>
           <div className="scenarios" style={{ marginTop: 16 }}>
-            {SCENARIOS.map((item) => (
-              <button key={item.id} className={scenario === item.id ? "scenario on" : "scenario"} onClick={() => setScenario(item.id)} type="button">
+            {SCENARIOS.filter((item) => item.id !== "other").map((item) => (
+              <button key={item.id} className={scenario === item.id ? "scenario on" : "scenario"} onClick={() => setScenario(scenario === item.id ? "" : item.id)} type="button">
                 <strong>{item.title}</strong>
                 <em>{item.detail}</em>
               </button>
             ))}
           </div>
-          {scenario === "other" ? (
-            <label className="field" style={{ marginTop: 12 }}>
-              <span>{call.name}</span>
-              <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder={call.lines.hello} />
-            </label>
-          ) : null}
           <button className="primary" type="button" onClick={() => void start()}>{coach.start}</button>
           <button className="ghost" type="button" onClick={() => void preview()} style={{ marginTop: 10, width: "100%" }}>{coach.sample}</button>
           {notice ? <p className="warn">{notice}</p> : null}
