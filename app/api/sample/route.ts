@@ -8,6 +8,7 @@ export async function POST(request: Request) {
   if (!body) return json({ ok: false, error: "invalid json" }, 400)
   if (!allow(`sample:${clientIp(request)}`, 20, 10 * 60 * 1000)) return json({ ok: false, error: "slow down" }, 429)
   const session = await openSession(readCaller(body), true)
+  if (!session) return json({ ok: false, error: "unknown caller" }, 403)
   return json({
     ok: true,
     sample: true,

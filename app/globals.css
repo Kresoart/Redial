@@ -39,9 +39,20 @@ button { cursor: pointer; }
   margin: 0;
 }
 .lede { font-size: 20px; max-width: 36ch; line-height: 1.4; }
-.room { display: flex; gap: 16px; align-items: center; margin: 18px 0 4px; }
-.room p { margin: 4px 0; max-width: 36ch; }
-.room code { font-size: 13px; word-break: break-all; color: var(--muted); }
+.mode { margin-top: 28px; }
+.mode a { color: var(--muted); }
+.watch-invite {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  background: #f3ecdf;
+  color: #1c1612;
+  border-radius: 24px;
+  padding: 16px;
+  margin-bottom: 22px;
+}
+.watch-invite p { margin: 6px 0 10px; max-width: 36ch; }
+.watch-invite a { color: #1c1612; }
 .welcome { margin-top: 8px; color: var(--moss); font-weight: 650; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }

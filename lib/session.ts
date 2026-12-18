@@ -4,6 +4,7 @@ import { researchCall } from "./research"
 import {
   findSession,
   insertSession,
+  mergeLearner,
   newId,
   saveSessionFields,
   tokensMatch,
@@ -22,6 +23,7 @@ export type CallerInput = {
   topic: string
   level: string
   board_key: string
+  secret: string
 }
 
 export function readCaller(body: Record<string, unknown>): CallerInput {
@@ -39,10 +41,22 @@ export function readCaller(body: Record<string, unknown>): CallerInput {
     topic,
     level: clip(body.level, 40),
     board_key: /^[\w-]{16,80}$/.test(clip(body.board_key, 80)) ? clip(body.board_key, 80) : "",
+    secret: /^[\w-]{16,80}$/.test(clip(body.secret, 80)) ? clip(body.secret, 80) : "",
   }
 }
 
-export async function openSession(input: CallerInput, sample = false): Promise<Session> {
+export async function openSession(input: CallerInput, sample = false): Promise<Session | null> {
+  const owned = await upsertLearner({
+    caller_id: input.caller_id,
+    secret: input.secret,
+    name: input.name,
+    level: input.level,
+    upcoming_call: input.topic,
+    coach_lang: input.coach_lang,
+    call_lang: input.call_lang,
+    weak_spots: sample ? [language(input.coach_lang, "en").lines.note] : [],
+  })
+  if (!owned) return null
   const now = new Date().toISOString()
   const session: Session = {
     id: newId(),
@@ -86,15 +100,6 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
     ]
   }
   await insertSession(session)
-  await upsertLearner({
-    caller_id: input.caller_id,
-    name: input.name,
-    level: input.level,
-    upcoming_call: input.topic,
-    coach_lang: input.coach_lang,
-    call_lang: input.call_lang,
-    weak_spots: sample ? [language(input.coach_lang, "en").lines.note] : [],
-  })
   return session
 }
 
@@ -147,7 +152,7 @@ export async function saveScene(session: Session, body: Record<string, unknown>)
       status: current.status === "pending" ? "live" : current.status,
     })) ?? current
   const notes = updated.scenes.flatMap((item) => item.mistakes.map((mistake) => mistake.note)).filter(Boolean)
-  await upsertLearner({ caller_id: updated.caller_id, weak_spots: notes.slice(-6) })
+  await mergeLearner(updated.caller_id, { weak_spots: notes.slice(-6) })
   return toPublic(updated)
 }
 
@@ -198,8 +203,7 @@ async function finishSessionNow(
       status: "done",
       name: name || fresh.name,
     })) ?? { ...fresh, report, status: "done" as const }
-  await upsertLearner({
-    caller_id: updated.caller_id,
+  await mergeLearner(updated.caller_id, {
     name: updated.name,
     level,
     upcoming_call: updated.topic,

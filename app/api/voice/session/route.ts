@@ -15,6 +15,7 @@ export async function POST(request: Request) {
 
   const input = readCaller(body)
   const session = await openSession(input)
+  if (!session) return json({ ok: false, error: "unknown caller" }, 403)
   const learner = await findLearner(session.caller_id)
   const weak = learner?.weak_spots ?? []
 

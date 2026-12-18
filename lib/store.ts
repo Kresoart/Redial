@@ -24,6 +24,7 @@ type SessionRow = {
 
 type LearnerRow = {
   caller_id: string
+  secret: string
   name: string
   level: string
   weak_spots: unknown
@@ -80,6 +81,7 @@ function mapSession(row: SessionRow): Session {
 function mapLearner(row: LearnerRow): Learner {
   return {
     caller_id: row.caller_id,
+    secret: row.secret ?? "",
     name: row.name,
     level: row.level,
     weak_spots: parseJson<string[]>(row.weak_spots, []),
@@ -235,13 +237,20 @@ export async function findLearner(callerId: string): Promise<Learner | null> {
   return rows[0] ? mapLearner(rows[0]) : null
 }
 
-export async function upsertLearner(patch: Partial<Learner> & { caller_id: string }): Promise<Learner> {
+function validSecret(secret: string): boolean {
+  return /^[\w-]{16,80}$/.test(secret)
+}
+
+export async function upsertLearner(patch: Partial<Learner> & { caller_id: string; secret: string }): Promise<Learner | null> {
+  if (!validSecret(patch.secret)) return null
   const existing = await findLearner(patch.caller_id)
+  if (existing?.secret && !tokensMatch(patch.secret, existing.secret)) return null
   const mergedWeak = patch.weak_spots?.length
     ? [...new Set([...patch.weak_spots, ...(existing?.weak_spots ?? [])].map((item) => item.trim()).filter(Boolean))].slice(0, 6)
     : existing?.weak_spots ?? []
   const learner: Learner = {
     caller_id: patch.caller_id,
+    secret: existing?.secret || patch.secret,
     name: patch.name || existing?.name || "",
     level: patch.level || existing?.level || "",
     weak_spots: mergedWeak,
@@ -252,20 +261,23 @@ export async function upsertLearner(patch: Partial<Learner> & { caller_id: strin
   }
   await sql(
     `insert into learners (
-      caller_id, name, level, weak_spots, upcoming_call, coach_lang, call_lang, updated_at
+      caller_id, secret, name, level, weak_spots, upcoming_call, coach_lang, call_lang, updated_at
     ) values (
-      $1, $2, $3, $4::jsonb, $5, $6, $7, $8::timestamptz
+      $1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9::timestamptz
     )
     on conflict (caller_id) do update set
+      secret = case when learners.secret = '' then excluded.secret else learners.secret end,
       name = excluded.name,
       level = excluded.level,
       weak_spots = excluded.weak_spots,
       upcoming_call = excluded.upcoming_call,
       coach_lang = excluded.coach_lang,
       call_lang = excluded.call_lang,
-      updated_at = excluded.updated_at`,
+      updated_at = excluded.updated_at
+    where learners.secret = '' or learners.secret = excluded.secret`,
     [
       learner.caller_id,
+      learner.secret,
       learner.name,
       learner.level,
       JSON.stringify(learner.weak_spots),
@@ -275,7 +287,19 @@ export async function upsertLearner(patch: Partial<Learner> & { caller_id: strin
       learner.updated_at,
     ],
   )
-  return learner
+  const saved = await findLearner(patch.caller_id)
+  if (!saved || !tokensMatch(patch.secret, saved.secret)) return null
+  return saved
+}
+
+export async function mergeLearner(callerId: string, patch: Partial<Learner>): Promise<void> {
+  const existing = await findLearner(callerId)
+  if (!existing?.secret) return
+  await upsertLearner({
+    ...patch,
+    caller_id: callerId,
+    secret: existing.secret,
+  })
 }
 
 export async function rememberResearch(key: string, research: Research): Promise<void> {

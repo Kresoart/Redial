@@ -51,6 +51,7 @@ export type Session = {
 }
 export type Learner = {
   caller_id: string
+  secret: string
   name: string
   level: string
   weak_spots: string[]

@@ -6,26 +6,35 @@ import { QRCodeSVG } from "qrcode.react"
 import { language } from "@/lib/languages"
 import type { PublicSession } from "@/lib/types"
 
-export default function Board() {
+export default function Board({ watch = false }: { watch?: boolean }) {
   const [session, setSession] = useState<PublicSession | null>(null)
   const [origin, setOrigin] = useState("")
+  const [boardKey, setBoardKey] = useState("")
 
   useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get("k") ?? ""
+    const joined = new URLSearchParams(window.location.search).get("k") ?? ""
+    const key = watch
+      ? localStorage.getItem("redial.watch") || crypto.randomUUID()
+      : joined
+    if (watch) localStorage.setItem("redial.watch", key)
     if (!/^[\w-]{16,80}$/.test(key)) return
     const pull = () => {
       fetch(`/api/live?k=${encodeURIComponent(key)}`)
         .then((response) => response.json())
         .then((payload) => {
+          setBoardKey(key)
           setOrigin(window.location.origin)
           setSession(payload.session ?? null)
         })
-        .catch(() => undefined)
+        .catch(() => {
+          setBoardKey(key)
+          setOrigin(window.location.origin)
+        })
     }
     pull()
     const timer = window.setInterval(pull, 2000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [watch])
 
   const coach = language(session?.coach_lang, "en")
   const call = language(session?.call_lang, "en")
@@ -41,7 +50,17 @@ export default function Board() {
         </Link>
         <span>{session ? `${coach.native} · ${call.native}` : ""}</span>
       </div>
-      {!session ? <h1 className="wait">{coach.headings.waiting}</h1> : (
+      {watch && origin && boardKey ? (
+        <div className="watch-invite">
+          <QRCodeSVG value={`${origin}/?k=${boardKey}`} size={168} bgColor="#f3ecdf" fgColor="#1c1612" />
+          <div>
+            <strong>Scan with the phone you will talk on</strong>
+            <p>This screen only watches. Start the call on the phone, and it shows up here.</p>
+            <Link href="/">Make the call on this device</Link>
+          </div>
+        </div>
+      ) : null}
+      {!session ? <h1 className="wait">{watch ? "Waiting for the phone" : coach.headings.waiting}</h1> : (
         <>
           <h1>{session.topic || "Redial"} {session.sample ? <small>{coach.headings.sample}</small> : null}</h1>
           <div className="board">
