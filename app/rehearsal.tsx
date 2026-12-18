@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { PcmPlayer, startMic } from "./audio"
 import VoiceMark from "./orb"
 import { LANGUAGES, language, withName } from "@/lib/languages"
-import { SCENARIOS } from "@/lib/types"
+import { SCENARIOS, moveTitle } from "@/lib/types"
 import type { PublicSession } from "@/lib/types"
 
 type Phase = "idle" | "connecting" | "live" | "ending" | "done"
@@ -303,7 +303,11 @@ export default function Rehearsal() {
           ? "/api/finish_session"
           : toolName === "research_call"
             ? "/api/research_call"
-            : ""
+            : toolName === "make_plan"
+              ? "/api/plan"
+              : toolName === "choose_next"
+                ? "/api/choose_next"
+                : ""
     let result: unknown = { ok: false }
     if (path) {
       const response = await fetch(path, {
@@ -441,6 +445,23 @@ export default function Rehearsal() {
             <strong><VoiceMark live={notice === coach.speaking} />{notice || coach.connecting}</strong>
             {phase !== "done" ? <button className="ghost" type="button" onClick={() => void hangUp()}>{coach.hangUp}</button> : null}
           </div>
+          {board?.plan?.beats.length ? (
+            <ol className="beats">
+              {board.plan.beats.map((beat, index) => (
+                <li key={`${beat.title}-${index}`} className={board.decision && index + 1 === board.decision.beat && board.decision.move !== "ready" ? "on" : ""}>
+                  <b>{beat.title}</b>
+                  {beat.goal ? <span>{beat.goal}</span> : null}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {board?.decision ? (
+            <article className="decision">
+              <div className="kicker">{board.decision.move === "ready" ? moveTitle(board.decision.move) : `Not yet · ${moveTitle(board.decision.move)}`}</div>
+              {board.decision.line ? <div className="line" dir={call.dir} lang={call.id}>{board.decision.line}</div> : null}
+              {board.decision.reason ? <p>{board.decision.reason}</p> : null}
+            </article>
+          ) : null}
           {board?.research?.facts?.length ? (
             <div className="facts">{board.research.facts.map((fact) => <p key={fact}>{fact}</p>)}</div>
           ) : null}

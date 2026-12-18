@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     ws_url: "wss://api.grok.com/v1/realtime?model=grok-voice-latest",
     session_update: sessionUpdate(session, weak),
     kickoff: session.topic
-      ? "The caller just picked up. Greet them now in the coach language and start the rehearsal."
-      : "The caller just picked up. Greet them in one sentence in the coach language and ask what call they want to practice. Do not invent the situation.",
+      ? "The caller just picked up. Greet them in one sentence, call make_plan, then play only beat 1."
+      : "The caller just picked up. Greet them in one sentence and ask what call they want to practice. Do not invent the situation. After they name it, call make_plan and play only beat 1.",
   })
 }

@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
 import { language } from "@/lib/languages"
-import type { PublicSession } from "@/lib/types"
+import { moveTitle, type PublicSession } from "@/lib/types"
 
 export default function Sheet() {
   const params = useParams<{ id: string }>()
@@ -55,6 +55,12 @@ export default function Sheet() {
       <Link className="brand" href="/"><span>Redial</span><small>Wien</small></Link>
       <h1>{session.topic}</h1>
       {session.sample ? <p className="note">{coach.headings.sample}</p> : null}
+      {session.decision ? (
+        <p className="verdict">
+          <b>{session.decision.move === "ready" ? moveTitle("ready") : "Not yet"}</b>
+          {session.decision.line ? <span dir={call.dir} lang={call.id}>{session.decision.line}</span> : null}
+        </p>
+      ) : null}
       <p className="lede">{report.next_step}</p>
       <section className="section">
         <h2>{coach.headings.phrases}</h2>

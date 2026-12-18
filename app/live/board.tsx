@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
 import { language } from "@/lib/languages"
-import type { BoardSession } from "@/lib/types"
+import { moveTitle, type BoardSession } from "@/lib/types"
 import VoiceMark from "../orb"
 
 export default function Board({ watch = false }: { watch?: boolean }) {
@@ -82,11 +82,26 @@ export default function Board({ watch = false }: { watch?: boolean }) {
           </div>
           <div className="board">
             <aside className="panel">
+              <h2>The plan</h2>
+              {session.plan?.focus ? <p className="focus">Start here: {session.plan.focus}</p> : null}
+              {session.plan?.beats.length ? session.plan.beats.map((beat, index) => (
+                <p className={session.decision && index + 1 === session.decision.beat && session.decision.move !== "ready" ? "beat on" : "beat"} key={`${beat.title}-${index}`}>
+                  <b>{index + 1}</b> {beat.title}
+                  {beat.goal ? <span>{beat.goal}</span> : null}
+                </p>
+              )) : <p className="fact">…</p>}
               <h2>{coach.headings.facts}</h2>
               {session.research?.facts?.length ? session.research.facts.map((fact) => <p className="fact" key={fact} dir={coach.dir}>{fact}</p>) : <p className="fact">…</p>}
               {session.research?.sources?.map((source) => <p key={source}><a href={source} target="_blank" rel="noopener noreferrer">{source.replace(/^https?:\/\//, "")}</a></p>)}
             </aside>
             <section>
+              {session.decision ? (
+                <article className="decision">
+                  <div className="kicker">{moveTitle(session.decision.move)}</div>
+                  {session.decision.line ? <div className="line" dir={call.dir} lang={call.id}>{session.decision.line}</div> : null}
+                  {session.decision.reason ? <p dir={coach.dir}>{session.decision.reason}</p> : null}
+                </article>
+              ) : null}
               {corrections.map((item, index) => (
                 <article className="correction" key={`${item.said}-${index}`}>
                   <div className="said" dir={call.dir} lang={call.id}>{item.said}</div>

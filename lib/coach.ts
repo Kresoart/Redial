@@ -1,7 +1,7 @@
 import { grokJSON, hasXaiKey } from "./grok"
 import { findSession } from "./store"
 import { clip } from "./text"
-import { addTurn, finishSession, runResearch, saveScene, voiceInstructions } from "./session"
+import { addTurn, chooseNext, finishSession, runResearch, savePlan, saveScene, voiceInstructions } from "./session"
 import type { Session } from "./types"
 
 export async function typedTurn(
@@ -33,18 +33,28 @@ export async function typedTurn(
     maxTokens: 700,
     system: `${voiceInstructions(fresh, [])}
 You are answering a typed line, not a live voice socket.
-Return JSON: {"reply":"","scene":null,"finished":false}.
+Return JSON: {"reply":"","plan":null,"scene":null,"decision":null,"finished":false}.
 reply is what you say now, coach language plus any call-language line.
-scene is null, or {title, key_sentence, mistakes:[{said,correct,note}], new_words:[{word,meaning}]} when a scene just finished.
-finished is true only when the caller wants to stop. After one attempt, review it and offer to try again. Do not set finished after the first scene.
+plan is null, or {focus, beats:[{title,goal}]} once, when the call is known and no plan exists yet. Three beats.
+scene is null, or {title, key_sentence, mistakes:[{said,correct,note}], new_words:[{word,meaning}]} when a beat just finished.
+decision is null, or {move, beat, line, reason} when a beat just finished. move is drill_line, retry_beat, next_beat, or ready.
+finished is true only after decision.move is ready and the caller agrees to stop. Do not set finished after the first beat.
 Research notes: ${researchNote || "none"}`,
     user: history,
   })
   const reply = clip(payload?.reply, 600) || "…"
   await addTurn(fresh, "assistant", reply)
+  const plan = payload?.plan
+  if (plan && typeof plan === "object" && !fresh.plan) {
+    await savePlan(fresh, plan as Record<string, unknown>)
+  }
   const scene = payload?.scene
   if (scene && typeof scene === "object") {
     await saveScene(fresh, scene as Record<string, unknown>)
+  }
+  const decision = payload?.decision
+  if (decision && typeof decision === "object") {
+    await chooseNext(fresh, decision as Record<string, unknown>)
   }
   let reportPath = ""
   if (payload?.finished === true) {

@@ -140,6 +140,18 @@ input, select {
 }
 .card .said { color: var(--muted); text-decoration: line-through; }
 .card .correct { font-size: 20px; }
+.beats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.beats li { padding: 10px 12px; border-radius: 14px; background: white; border: 1px solid var(--line); }
+.beats li.on { border-color: var(--moss); }
+.beats b { display: block; }
+.beats span { color: var(--muted); font-size: 14px; }
+.decision { background: #f3ecdf; color: #1c1612; border-radius: 18px; padding: 14px 16px; }
+.decision .kicker { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #6d5c49; }
+.decision .line { font-size: 22px; font-weight: 750; line-height: 1.2; margin: 6px 0; }
+.decision p { margin: 0; }
+.verdict { background: #f3ecdf; border-radius: 16px; padding: 14px 16px; }
+.verdict b { display: block; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
+.verdict span { display: block; margin-top: 6px; font-size: 22px; font-weight: 750; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px; }
 .facts p, .chip {
   margin: 0;
@@ -183,8 +195,17 @@ input, select {
   border-radius: 20px;
   padding: 16px;
 }
-.panel h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #c8b8a2; }
+.panel h2 { margin: 16px 0 10px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #c8b8a2; }
+.panel h2:first-of-type { margin-top: 0; }
 .fact { margin: 0 0 10px; font-size: 18px; line-height: 1.35; }
+.focus { color: #e7c27a; margin: 0 0 12px; }
+.beat { margin: 0 0 12px; color: #c8b8a2; }
+.beat b { color: #f6efe4; margin-right: 6px; }
+.beat span { display: block; margin-left: 1.4em; font-size: 15px; color: #c8b8a2; }
+.beat.on { color: #1c1612; background: #f3ecdf; border-radius: 12px; padding: 8px 10px; }
+.beat.on b, .beat.on span { color: #1c1612; }
+.live .decision { margin-bottom: 14px; }
+.live .decision .line { font-size: clamp(26px, 3vw, 40px); }
 .correction { background: #2a231c; border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; }
 .correction .said { color: #b5a38e; text-decoration: line-through; font-size: 18px; }
 .correction .correct { display: block; margin-top: 6px; font-size: 28px; font-weight: 750; }

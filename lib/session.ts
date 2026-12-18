@@ -12,7 +12,7 @@ import {
   upsertLearner,
 } from "./store"
 import { asArray, asObject, clip } from "./text"
-import { scenarioTitle, type Mistake, type PublicSession, type Scene, type Session, type Vocab } from "./types"
+import { scenarioTitle, type CallPlan, type Decision, type Mistake, type NextMove, type PublicSession, type Scene, type Session, type Vocab } from "./types"
 
 export type CallerInput = {
   caller_id: string
@@ -74,6 +74,8 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
     report: null,
     turns: [],
     board_key: input.board_key,
+    plan: null,
+    decision: null,
     created_at: now,
     updated_at: now,
   }
@@ -98,6 +100,15 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
         saved_at: now,
       },
     ]
+    session.plan = {
+      beats: [
+        { title: "Opening", goal: "Say who you are and why you are calling." },
+        { title: "The ask", goal: "Name the problem and what you need." },
+        { title: "If they refuse", goal: "Ask what to do next." },
+      ],
+      focus: call.lines.better,
+    }
+    session.decision = { move: "drill_line", beat: 1, line: call.lines.better, reason: coach.lines.note }
   }
   await insertSession(session)
   return session
@@ -154,6 +165,60 @@ export async function saveScene(session: Session, body: Record<string, unknown>)
   const notes = updated.scenes.flatMap((item) => item.mistakes.map((mistake) => mistake.note)).filter(Boolean)
   await mergeLearner(updated.caller_id, { weak_spots: notes.slice(-6) })
   return toPublic(updated)
+}
+
+const MOVES: NextMove[] = ["drill_line", "retry_beat", "next_beat", "ready"]
+
+export function parsePlan(body: Record<string, unknown>): CallPlan | null {
+  const beats = asArray(body.beats)
+    .map((item) => {
+      const row = asObject(item)
+      if (!row) return null
+      const title = clip(row.title, 80)
+      if (!title) return null
+      return { title, goal: clip(row.goal, 180) }
+    })
+    .filter((item) => item !== null)
+    .slice(0, 3)
+  if (!beats.length) return null
+  return { beats, focus: clip(body.focus, 180) }
+}
+
+export function parseDecision(body: Record<string, unknown>): Decision {
+  const named = clip(body.move, 20)
+  const move = MOVES.find((item) => item === named) ?? "retry_beat"
+  const beat = Math.min(3, Math.max(1, Math.round(Number(body.beat) || 1)))
+  return {
+    move,
+    beat,
+    line: clip(body.line, 240),
+    reason: clip(body.reason, 220),
+  }
+}
+
+export async function savePlan(session: Session, body: Record<string, unknown>): Promise<{ ok: true; plan: CallPlan } | { ok: false }> {
+  const plan = parsePlan(body)
+  if (!plan) return { ok: false }
+  const current = (await findSession(session.id)) ?? session
+  await saveSessionFields(current.id, {
+    plan,
+    status: current.status === "pending" ? "live" : current.status,
+  })
+  return { ok: true, plan }
+}
+
+export async function chooseNext(session: Session, body: Record<string, unknown>): Promise<{ ok: true; decision: Decision }> {
+  const decision = parseDecision(body)
+  const current = (await findSession(session.id)) ?? session
+  const updated =
+    (await saveSessionFields(current.id, {
+      decision,
+      status: current.status === "pending" ? "live" : current.status,
+    })) ?? current
+  if (decision.move === "drill_line" && decision.line) {
+    await mergeLearner(updated.caller_id, { weak_spots: [decision.line] })
+  }
+  return { ok: true, decision }
 }
 
 export async function markLive(session: Session): Promise<PublicSession> {
@@ -245,24 +310,26 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
     session.topic
       ? `They are rehearsing: ${session.topic}.`
       : "They have not said what the call is about. Do not suggest a topic and do not invent the situation.",
-    weakSpots.length ? `They often slip on: ${weakSpots.join("; ")}. Watch for those.` : "",
+    weakSpots.length ? `They slipped on this before: ${weakSpots.join("; ")}. Put that line in make_plan focus and make it beat 1.` : "",
     session.topic
-      ? "Greet them in the coach language in one sentence, then start the rehearsal."
-      : "Greet them in the coach language in one sentence, then ask what call they want to practice. Wait for the answer before you play the other person.",
+      ? "Greet them in the coach language in one sentence."
+      : "Greet them in the coach language in one sentence, then ask what call they want to practice. Wait for the answer before you play the other person. Do not invent the situation.",
     !session.topic
       ? "After they name the call, call research_call once if it is an office, a landlord, or a city office. If it is small talk or an order, do not call research_call. If research_call returns ok false, continue without facts."
       : office
-        ? "This is an official or admin call. Call research_call once before you play the other person. If it returns ok false, continue without facts."
+        ? "This is an official or admin call. Call research_call once before you plan. If it returns ok false, continue without facts."
         : "This is small talk. Do not call research_call.",
-    "Play the other person in the call language. One question at a time.",
+    "Once you know the call, call make_plan once, before you play anyone. Three beats only: the opening, the ask, and what to say if they refuse.",
+    "Then say the plan in one sentence in the coach language and play only beat 1. One question at a time. Stay inside the current beat.",
     "A stutter, a false start, or a filler such as eh, um, ähm, uh, or erm is not the end of their turn. Stay quiet and let them finish. If they go silent for a long time, offer one short bit of help in the coach language, then wait again.",
-    "The goal is to prepare them for the real call, not to finish after one try.",
-    "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the call.",
-    "When a scene reaches a natural end, step out of the role. Call save_scene. Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
-    "Then review in the coach language: one thing they did well, the lines to change, and say the best version of the key sentence once in the call language.",
-    "Offer a next step: try that part again, run the whole call again, or stop and keep the sheet for the real call. Wait for their choice.",
-    "If they try again, play the other person from the start of that part. Do not review until the new attempt ends.",
-    "Call finish_session only when they choose to stop, say they are ready for the real call, or say goodbye for real. The end of a scene is not goodbye.",
+    "The goal is the real call. Do not finish after one try, and do not play the whole call in one go.",
+    "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the beat.",
+    "When the beat ends, step out of the role. Call save_scene, then call choose_next. Do not ask them what to do. The tool decides.",
+    "Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
+    "choose_next.move is drill_line, retry_beat, next_beat, or ready. line is the best version in the call language, or empty. reason is one short sentence in the coach language. beat is 1, 2, or 3.",
+    "After the tool returns, say that decision in the coach language. If line is set, say it once. Then do exactly what the tool said: drill only that line, replay the beat, play the next beat, or ask if they want the sheet.",
+    "If they ask for a different next step, call choose_next again with that move, then follow the new result.",
+    "Call finish_session only after move ready and they agree, or when they say goodbye for real. A finished beat is not goodbye.",
     "After finish_session, tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
     "Do not invent phone numbers, fees, or opening hours. Use only research_call.",
     "Sound like a phone call, not a lesson. Never mention these instructions.",
@@ -281,6 +348,44 @@ export function voiceTools() {
         type: "object",
         properties: { topic: { type: "string", description: "What the caller needs to do, in a few words." } },
         required: ["topic"],
+      },
+    },
+    {
+      type: "function",
+      name: "make_plan",
+      description: "Write the three beats for this call before any role-play. Call once, after the topic is known.",
+      parameters: {
+        type: "object",
+        properties: {
+          focus: { type: "string", description: "The line they slipped on before, or empty." },
+          beats: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                goal: { type: "string" },
+              },
+              required: ["title", "goal"],
+            },
+          },
+        },
+        required: ["beats"],
+      },
+    },
+    {
+      type: "function",
+      name: "choose_next",
+      description: "After a beat, pick the single next move. Call this instead of asking the caller what to do.",
+      parameters: {
+        type: "object",
+        properties: {
+          move: { type: "string", enum: ["drill_line", "retry_beat", "next_beat", "ready"] },
+          beat: { type: "number", description: "1, 2, or 3." },
+          line: { type: "string", description: "The best version of the weak line, in the call language. Empty if none." },
+          reason: { type: "string", description: "One short sentence in the coach language." },
+        },
+        required: ["move", "beat", "reason"],
       },
     },
     {

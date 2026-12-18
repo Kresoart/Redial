@@ -29,7 +29,19 @@ export type Report = {
   source: "grok" | "rehearsal"
 }
 export type Turn = { role: "user" | "assistant"; text: string }
+export type Beat = { title: string; goal: string }
+export type CallPlan = { beats: Beat[]; focus: string }
+export type NextMove = "drill_line" | "retry_beat" | "next_beat" | "ready"
+export type Decision = { move: NextMove; beat: number; line: string; reason: string }
 export type SessionStatus = "pending" | "live" | "done"
+
+export function moveTitle(move: string): string {
+  if (move === "drill_line") return "Drill this line"
+  if (move === "retry_beat") return "Run this beat again"
+  if (move === "next_beat") return "Next beat"
+  if (move === "ready") return "Ready for the real call"
+  return "Next"
+}
 export type Session = {
   id: string
   token: string
@@ -46,6 +58,8 @@ export type Session = {
   report: Report | null
   turns: Turn[]
   board_key: string
+  plan: CallPlan | null
+  decision: Decision | null
   created_at: string
   updated_at: string
 }
