@@ -247,7 +247,7 @@ export async function upsertLearner(patch: Partial<Learner> & { caller_id: strin
     weak_spots: mergedWeak,
     upcoming_call: patch.upcoming_call || existing?.upcoming_call || "",
     coach_lang: patch.coach_lang || existing?.coach_lang || "en",
-    call_lang: patch.call_lang || existing?.call_lang || "en",
+    call_lang: patch.call_lang || existing?.call_lang || "de",
     updated_at: new Date().toISOString(),
   }
   await sql(

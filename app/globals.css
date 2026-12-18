@@ -40,6 +40,7 @@ button { cursor: pointer; }
 }
 .lede { font-size: 20px; max-width: 36ch; line-height: 1.4; }
 .room { display: flex; gap: 16px; align-items: center; margin: 18px 0 4px; }
+.room p { margin: 4px 0; max-width: 36ch; }
 .room code { font-size: 13px; word-break: break-all; color: var(--muted); }
 .welcome { margin-top: 8px; color: var(--moss); font-weight: 650; }
 

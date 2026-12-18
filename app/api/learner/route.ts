@@ -19,7 +19,7 @@ export async function GET(request: Request) {
       weak_spots: [],
       upcoming_call: "",
       coach_lang: "en",
-      call_lang: "en",
+      call_lang: "de",
       seen_before: false,
     })
   }

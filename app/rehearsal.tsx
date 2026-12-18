@@ -15,7 +15,7 @@ export default function Rehearsal() {
   const [callerId, setCallerId] = useState("")
   const [name, setName] = useState("")
   const [coachLang, setCoachLang] = useState("en")
-  const [callLang, setCallLang] = useState("en")
+  const [callLang, setCallLang] = useState("de")
   const [scenario, setScenario] = useState("hausverwaltung")
   const [topic, setTopic] = useState("")
   const [welcome, setWelcome] = useState("")
@@ -368,6 +368,7 @@ export default function Rehearsal() {
           <QRCodeSVG value={`${origin}/live?k=${boardKey}`} size={92} bgColor="#f3ecdf" fgColor="#1c1612" />
           <div>
             <strong>{coach.projector}</strong>
+            <p>Open this on a projector or a second phone. You practice on this page.</p>
             <code>{`${origin}/live?k=${boardKey}`}</code>
           </div>
         </div>
