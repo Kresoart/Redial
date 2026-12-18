@@ -3,10 +3,32 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { PcmPlayer, startMic } from "./audio"
-import VoiceMark from "./orb"
-import { LANGUAGES, language, withName } from "@/lib/languages"
-import { SCENARIOS, moveTitle } from "@/lib/types"
+import Logo from "./logo"
+import Waveform, { type WaveMode } from "./wave"
+import { language, withName } from "@/lib/languages"
+import { roomKeyOk } from "@/lib/room"
 import type { PublicSession } from "@/lib/types"
+
+const MENU = [
+  ["en", "English"],
+  ["de", "Deutsch"],
+  ["es", "Español"],
+  ["fr", "Français"],
+  ["it", "Italiano"],
+  ["pt", "Português"],
+  ["tr", "Türkçe"],
+  ["pl", "Polski"],
+  ["uk", "Українська"],
+  ["hr", "BCS"],
+  ["ar", "العربية"],
+  ["zh", "中文"],
+] as const
+
+const CHIPS = [
+  ["Broken heating", "My heating is broken and I need the Hausverwaltung to send someone.", "hausverwaltung"],
+  ["Registering my address", "I need to register my address at the Magistrat.", "magistrat"],
+  ["Booking a table", "I want to book a table.", "other"],
+] as const
 
 type Phase = "idle" | "connecting" | "live" | "ending" | "done"
 type Caption = { role: "you" | "agent"; text: string }
@@ -19,16 +41,21 @@ export default function Rehearsal() {
   const [scenario, setScenario] = useState("")
   const [topic, setTopic] = useState("")
   const [lookup, setLookup] = useState(false)
+  const [voice, setVoice] = useState<"female" | "male">("female")
   const [welcome, setWelcome] = useState("")
   const [phase, setPhase] = useState<Phase>("idle")
   const [notice, setNotice] = useState("")
   const [captions, setCaptions] = useState<Caption[]>([])
-  const [draft, setDraft] = useState("")
   const [board, setBoard] = useState<PublicSession | null>(null)
-  const [reportPath, setReportPath] = useState("")
   const [searching, setSearching] = useState(false)
   const [boardKey, setBoardKey] = useState("")
   const [secret, setSecret] = useState("")
+  const [details, setDetails] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [showCaptions, setShowCaptions] = useState(true)
+  const [elapsed, setElapsed] = useState(0)
+  const [level, setLevel] = useState(0)
   const socket = useRef<WebSocket | null>(null)
   const stopMic = useRef<(() => void) | null>(null)
   const player = useRef<PcmPlayer | null>(null)
@@ -38,6 +65,9 @@ export default function Rehearsal() {
   const captionTimer = useRef(0)
   const lookupSent = useRef(false)
   const pendingFacts = useRef("")
+  const pausedRef = useRef(false)
+  const playAudio = useRef(true)
+  const micLevel = useRef(0)
 
   const coach = language(coachLang, "en")
   const call = language(callLang, "en")
@@ -47,12 +77,14 @@ export default function Rehearsal() {
     const storedCaller = localStorage.getItem("redial.caller") || localStorage.getItem("generalprobe.caller") || crypto.randomUUID()
     localStorage.setItem("redial.caller", storedCaller)
     const joined = new URLSearchParams(window.location.search).get("k") ?? ""
-    const storedBoard = /^[\w-]{16,80}$/.test(joined) ? joined : localStorage.getItem("redial.board") || crypto.randomUUID()
-    localStorage.setItem("redial.board", storedBoard)
+    const savedBoard = localStorage.getItem("redial.board") || ""
+    const storedBoard = roomKeyOk(joined) ? joined : roomKeyOk(savedBoard) ? savedBoard : ""
+    if (storedBoard) localStorage.setItem("redial.board", storedBoard)
     const storedSecret = localStorage.getItem("redial.secret") || crypto.randomUUID()
     localStorage.setItem("redial.secret", storedSecret)
     const storedCoach = localStorage.getItem("redial.coach") || localStorage.getItem("generalprobe.coach")
     const storedCall = localStorage.getItem("redial.callIn")
+    const storedVoice = localStorage.getItem("redial.voice")
     const storedName = localStorage.getItem("redial.name") || localStorage.getItem("generalprobe.name") || ""
 
     fetch(`/api/learner?caller_id=${encodeURIComponent(storedCaller)}&secret=${encodeURIComponent(storedSecret)}`)
@@ -65,6 +97,7 @@ export default function Rehearsal() {
         if (storedCoach) setCoachLang(storedCoach)
         else if (payload?.seen_before && payload.coach_lang) setCoachLang(payload.coach_lang)
         if (storedCall) setCallLang(storedCall)
+        if (storedVoice === "male" || storedVoice === "female") setVoice(storedVoice)
         if (storedName) setName(storedName)
         else if (payload?.seen_before && payload.name) setName(payload.name)
         if (payload?.seen_before) {
@@ -79,6 +112,7 @@ export default function Rehearsal() {
         setSecret(storedSecret)
         if (storedCoach) setCoachLang(storedCoach)
         if (storedCall) setCallLang(storedCall)
+        if (storedVoice === "male" || storedVoice === "female") setVoice(storedVoice)
         if (storedName) setName(storedName)
       })
 
@@ -110,9 +144,25 @@ export default function Rehearsal() {
     return () => window.clearInterval(timer)
   }, [phase])
 
+  useEffect(() => {
+    if (phase !== "live" || paused) return
+    const timer = window.setInterval(() => setElapsed((value) => value + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [phase, paused])
+
+  useEffect(() => {
+    if (phase !== "live") return
+    const timer = window.setInterval(() => {
+      const spoken = notice === coach.speaking ? player.current?.level() ?? 0 : micLevel.current
+      setLevel(spoken)
+    }, 80)
+    return () => window.clearInterval(timer)
+  }, [phase, notice, coach.speaking])
+
   function remember() {
     localStorage.setItem("redial.coach", coachLang)
     localStorage.setItem("redial.callIn", callLang)
+    localStorage.setItem("redial.voice", voice)
     localStorage.setItem("redial.name", name)
   }
 
@@ -126,18 +176,6 @@ export default function Rehearsal() {
       .catch(() => undefined)
   }
 
-  async function preview() {
-    remember()
-    setNotice("")
-    const response = await fetch("/api/sample", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload()),
-    })
-    const body = await response.json()
-    if (body.report_path) window.location.href = body.report_path
-  }
-
   function payload() {
     return {
       caller_id: callerId,
@@ -149,6 +187,7 @@ export default function Rehearsal() {
       board_key: boardKey,
       secret,
       lookup,
+      voice,
     }
   }
 
@@ -156,9 +195,13 @@ export default function Rehearsal() {
     remember()
     setNotice("")
     setPhase("connecting")
+    setPaused(false)
+    setMenu(false)
+    setElapsed(0)
+    pausedRef.current = false
+    playAudio.current = true
     setCaptions([])
     setBoard(null)
-    setReportPath("")
     const audio = new AudioContext()
     await audio.resume()
     player.current = new PcmPlayer(audio)
@@ -219,12 +262,13 @@ export default function Rehearsal() {
           pendingFacts.current = ""
         }
       }
-      if (type === "input_audio_buffer.speech_started") {
+      if (type === "input_audio_buffer.speech_started" && !pausedRef.current) {
         player.current?.stop()
         setNotice(coach.listening)
       }
-      if (type === "response.created") setNotice(coach.speaking)
+      if (type === "response.created" && playAudio.current) setNotice(coach.speaking)
       if (type === "response.output_audio.delta" || type === "response.audio.delta") {
+        if (!playAudio.current) return
         const chunk = typeof event.delta === "string" ? event.delta : typeof event.audio === "string" ? event.audio : ""
         if (chunk) player.current?.push(chunk)
       }
@@ -240,7 +284,7 @@ export default function Rehearsal() {
           setCaptions((current) => commitAgent(current, text))
           shareLine("assistant", text, false)
         }
-        setNotice(coach.listening)
+        if (playAudio.current) setNotice(coach.listening)
       }
       if (type === "conversation.item.input_audio_transcription.completed") {
         const text = typeof event.transcript === "string" ? event.transcript : ""
@@ -291,13 +335,47 @@ export default function Rehearsal() {
   async function armMic(audio: AudioContext, ws: WebSocket) {
     try {
       stopMic.current = await startMic(audio, (chunk) => {
+        if (pausedRef.current) return
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: chunk }))
         }
+      }, (value) => {
+        if (!pausedRef.current) micLevel.current = value
       })
     } catch {
       setNotice(coach.micBlocked)
     }
+  }
+
+  function holdLine(next: boolean) {
+    const ws = socket.current
+    pausedRef.current = next
+    playAudio.current = !next
+    setPaused(next)
+    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    if (next) {
+      player.current?.stop()
+      ws.send(JSON.stringify({ type: "input_audio_buffer.clear" }))
+      ws.send(JSON.stringify({ type: "response.cancel" }))
+      ws.send(JSON.stringify({ type: "session.update", session: { turn_detection: null } }))
+      return
+    }
+    ws.send(JSON.stringify({
+      type: "session.update",
+      session: { turn_detection: { type: "server_vad", threshold: 0.5, prefix_padding_ms: 400, silence_duration_ms: 3200 } },
+    }))
+  }
+
+  function ask(text: string) {
+    const ws = socket.current
+    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    playAudio.current = true
+    ws.send(JSON.stringify({
+      type: "conversation.item.create",
+      item: { type: "message", role: "user", content: [{ type: "input_text", text }] },
+    }))
+    ws.send(JSON.stringify({ type: "response.create" }))
+    setMenu(false)
   }
 
   function beginLookup(topicText: string) {
@@ -374,9 +452,6 @@ export default function Rehearsal() {
       })
       result = await response.json()
       refreshBoard()
-      if (toolName === "finish_session" && result && typeof result === "object" && "report_path" in result) {
-        setReportPath(String((result as { report_path?: string }).report_path || ""))
-      }
     }
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({
@@ -384,50 +459,6 @@ export default function Rehearsal() {
         item: { type: "function_call_output", call_id: event.call_id, output: JSON.stringify(result) },
       }))
       resume()
-    }
-  }
-
-  async function sendText() {
-    const text = draft.trim()
-    if (!text) return
-    setDraft("")
-    setCaptions((current) => [...current, { role: "you", text }])
-    shareLine("user", text, false)
-    const ws = socket.current
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
-        type: "conversation.item.create",
-        item: { type: "message", role: "user", content: [{ type: "input_text", text }] },
-      }))
-      ws.send(JSON.stringify({ type: "response.create" }))
-      return
-    }
-    if (!sessionId.current) {
-      const opened = await fetch("/api/voice/session", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload()),
-      })
-      const body = await opened.json()
-      sessionId.current = body.session_id || ""
-      token.current = body.session_token || ""
-      setPhase("live")
-    }
-    const response = await fetch("/api/turn", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-session-token": token.current },
-      body: JSON.stringify({ session_id: sessionId.current, text }),
-    })
-    const body = await response.json()
-    if (!body.ok) {
-      setNotice(coach.needKey)
-      return
-    }
-    if (body.reply) setCaptions((current) => [...current, { role: "agent", text: body.reply }])
-    refreshBoard()
-    if (body.report_path) {
-      setReportPath(body.report_path)
-      setPhase("done")
     }
   }
 
@@ -441,124 +472,158 @@ export default function Rehearsal() {
       headers: { "content-type": "application/json", "x-session-token": token.current },
       body: JSON.stringify({ session_id: sessionId.current }),
     })
-    const body = await response.json()
-    setReportPath(body.report_path || reportPath)
-    setPhase("done")
+    await response.json()
+    setPhase("idle")
+    setPaused(false)
+    setMenu(false)
+    setCaptions([])
+    setNotice("")
   }
 
-  return (
-    <main className="shell" dir={coach.dir} lang={coach.id}>
-      <div className="top">
-        <Link className="brand" href="/">
-          <span>Redial</span>
-          <small>Wien</small>
-        </Link>
-        <span />
+  const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`
+  const lastAgent = [...captions].reverse().find((caption) => caption.role === "agent")
+  const spoken = (lastAgent?.text || "").replace(/…$/, "")
+  const mistake = board?.scenes.flatMap((scene) => scene.mistakes).at(-1)
+  const mode: WaveMode = paused ? "paused" : notice === coach.speaking ? "speaking" : phase === "connecting" ? "thinking" : "listening"
+  const title = topic.trim() || "The call"
+
+  return phase === "idle" ? (
+    <main className="phone" dir={coach.dir} lang={coach.id}>
+      <Logo />
+      <div>
+        <h1>Rehearse the call before you make it.</h1>
+        <p className="sub">An AI plays the other side of the call and coaches you in your own language.</p>
+        {welcome ? <p className="sub">{welcome}</p> : null}
       </div>
-      {phase === "idle" ? (
-        <>
-          <div className="hero">
-            <h1>Redial</h1>
-            <p className="lede">{coach.subtitle}</p>
-            {welcome ? <p className="welcome">{welcome}</p> : null}
-          </div>
-          <div className="grid">
-            <label className="field">
-              <span>{coach.iSpeak}</span>
-              <select value={coachLang} onChange={(event) => setCoachLang(event.target.value)} aria-label={coach.iSpeak}>
-                {LANGUAGES.map((item) => <option key={item.id} value={item.id}>{item.native}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span>{coach.callIn}</span>
-              <select value={callLang} onChange={(event) => setCallLang(event.target.value)} aria-label={coach.callIn}>
-                {LANGUAGES.map((item) => <option key={item.id} value={item.id}>{item.native}</option>)}
-              </select>
-            </label>
-          </div>
-          <label className="field">
-            <span>{coach.yourName}</span>
-            <input value={name} placeholder={coach.nameHint} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className="field" style={{ marginTop: 16 }}>
-            <span>{coach.about}</span>
-            <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder={coach.aboutHint} />
-          </label>
-          <label className="toggle">
-            <input type="checkbox" checked={lookup} onChange={(event) => setLookup(event.target.checked)} />
-            <span>
-              <b>{coach.lookup}</b>
-              <em>{coach.lookupHint}</em>
-            </span>
-          </label>
-          <div className="scenarios" style={{ marginTop: 16 }}>
-            {SCENARIOS.filter((item) => item.id !== "other").map((item) => (
-              <button key={item.id} className={scenario === item.id ? "scenario on" : "scenario"} onClick={() => setScenario(scenario === item.id ? "" : item.id)} type="button">
-                <strong>{item.title}</strong>
-                <em>{item.detail}</em>
-              </button>
+      <div className="card langs">
+        <label>
+          <span>I speak</span>
+          <select value={coachLang} aria-label="I speak" onChange={(event) => setCoachLang(event.target.value)}>
+            {MENU.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <hr />
+        <label>
+          <span>The call is in</span>
+          <select value={callLang} aria-label="The call is in" onChange={(event) => setCallLang(event.target.value)}>
+            {MENU.map(([id, label]) => <option key={`call-${id}`} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <button className="swap" type="button" aria-label="Swap languages" onClick={() => { setCoachLang(callLang); setCallLang(coachLang) }}>⇅</button>
+      </div>
+      {details ? (
+        <div className="card detail-card">
+          <header>
+            <b>About the call</b>
+            <button type="button" aria-label="Close" onClick={() => { setDetails(false); setTopic(""); setScenario("") }}>×</button>
+          </header>
+          <textarea value={topic} placeholder="e.g. My heating is broken and I need the Hausverwaltung to send someone." onChange={(event) => setTopic(event.target.value)} />
+          <div className="chips">
+            {CHIPS.map(([label, text, scene]) => (
+              <button key={label} type="button" onClick={() => { setTopic(text); setScenario(scene) }}>{label}</button>
             ))}
           </div>
-          <button className="primary" type="button" onClick={() => void start()}>{coach.start}</button>
-          <button className="ghost" type="button" onClick={() => void preview()} style={{ marginTop: 10, width: "100%" }}>{coach.sample}</button>
-          {notice ? <p className="warn">{notice}</p> : null}
-        </>
+        </div>
       ) : (
-        <section className="stage">
-          <div className="status">
-            <strong><VoiceMark live={notice === coach.speaking} />{notice || coach.connecting}</strong>
-            {searching ? <span className="note">{coach.lookingUp}</span> : null}
-            {phase !== "done" ? <button className="ghost" type="button" onClick={() => void hangUp()}>{coach.hangUp}</button> : null}
-          </div>
-          {board?.plan?.beats.length ? (
-            <ol className="beats">
-              {board.plan.beats.map((beat, index) => (
-                <li key={`${beat.title}-${index}`} className={board.decision && index + 1 === board.decision.beat && board.decision.move !== "ready" ? "on" : ""}>
-                  <b>{beat.title}</b>
-                  {beat.goal ? <span>{beat.goal}</span> : null}
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {board?.decision ? (
-            <article className="decision">
-              <div className="kicker">{board.decision.move === "ready" ? moveTitle(board.decision.move) : `Not yet · ${moveTitle(board.decision.move)}`}</div>
-              {board.decision.line ? <div className="line" dir={call.dir} lang={call.id}>{board.decision.line}</div> : null}
-              {board.decision.reason ? <p>{board.decision.reason}</p> : null}
-            </article>
-          ) : null}
-          {board?.research?.facts?.length ? (
-            <div className="facts">{board.research.facts.map((fact) => <p key={fact}>{fact}</p>)}</div>
-          ) : null}
-          <div className="captions">
-            {captions.map((caption, index) => (
-              <div className="line" key={`${caption.role}-${index}`} dir={caption.role === "agent" ? coach.dir : call.dir}>
-                <b>{caption.role === "you" ? name || "You" : "Redial"}</b>
-                {caption.text}
-              </div>
-            ))}
-          </div>
-          <div className="cards">
-            {board?.scenes.flatMap((scene) => scene.mistakes).map((mistake, index) => (
-              <article className="card" key={`${mistake.said}-${index}`}>
-                <div className="said" dir={call.dir} lang={call.id}>{mistake.said}</div>
-                <div className="correct" dir={call.dir} lang={call.id}>{mistake.correct}</div>
-                {mistake.note ? <p dir={coach.dir}>{mistake.note}</p> : null}
-              </article>
-            ))}
-          </div>
-          {phase !== "done" ? (
-            <form className="row" onSubmit={(event) => { event.preventDefault(); void sendText() }}>
-              <input value={draft} placeholder={coach.typeHint} onChange={(event) => setDraft(event.target.value)} aria-label={coach.typeHint} />
-              <button className="send" type="submit">{coach.send}</button>
-            </form>
-          ) : null}
-          {reportPath ? <Link className="primary" href={reportPath} style={{ display: "block", textDecoration: "none" }}>{coach.sheetReady}</Link> : null}
-          {phase === "ending" ? <p className="note">{coach.writing}</p> : null}
-        </section>
+        <button className="details" type="button" onClick={() => setDetails(true)}>+ Add details about the call</button>
       )}
-      <p className="mode"><Link href="/watch">Watch on this screen</Link></p>
+      <div className="card voice-pick" role="group" aria-label="Voice">
+        <span>Voice</span>
+        <div className="voice-options">
+          <button type="button" className={voice === "female" ? "on" : ""} aria-pressed={voice === "female"} onClick={() => setVoice("female")}>Female</button>
+          <button type="button" className={voice === "male" ? "on" : ""} aria-pressed={voice === "male"} onClick={() => setVoice("male")}>Male</button>
+        </div>
+      </div>
+      <div className="card research">
+        <div>
+          <b>Research before the call</b>
+          <span>Looks up documents, opening hours and who to ask.</span>
+        </div>
+        <label className="switch">
+          <input type="checkbox" checked={lookup} onChange={(event) => setLookup(event.target.checked)} aria-label="Research before the call" />
+          <i />
+        </label>
+      </div>
+      <div className="grow" />
+      <button className="primary" type="button" onClick={() => void start()}>
+        <PhoneIcon /> Start the call
+      </button>
+      {notice ? <p className="warn">{notice}</p> : null}
+      <Link className="quiet" href="/watch">Presenting? Open stage view</Link>
     </main>
+  ) : (
+    <main className="call" dir={coach.dir} lang={coach.id}>
+      <h2>{title}</h2>
+      <Waveform mode={mode} level={level} tall />
+      <p className="timer">{clock}</p>
+      {searching ? <p className="sub">Looking up the office pages.</p> : null}
+      {showCaptions && spoken ? (
+        <article className="card caption" dir={call.dir} lang={call.id}>
+          <strong>{spoken}</strong>
+        </article>
+      ) : null}
+      {mistake?.correct ? (
+        <article className="tip" dir={call.dir} lang={call.id}>
+          Use this: <b>{mistake.correct}</b>
+          {mistake.said ? <> , not <s>{mistake.said}</s></> : null}
+        </article>
+      ) : null}
+      <div className="controls">
+        <button className="round" type="button" aria-label="Pause" onClick={() => { holdLine(true); setMenu(true) }}>
+          <PauseIcon />
+        </button>
+        <button className="hang" type="button" aria-label="Hang up" onClick={() => void hangUp()}>
+          <PhoneIcon />
+        </button>
+        <button className={showCaptions ? "round on" : "round"} type="button" aria-label="Captions" onClick={() => setShowCaptions((value) => !value)}>
+          <CaptionIcon />
+        </button>
+      </div>
+      {menu ? (
+        <div className="sheet-dim" onClick={() => setMenu(false)}>
+          <div className="pause-sheet" onClick={(event) => event.stopPropagation()} role="dialog" aria-label="Paused">
+            <div className="handle" />
+            <header>
+              <h3>Paused</h3>
+              <span>{clock}</span>
+            </header>
+            <div className="stack">
+              <button className="primary" type="button" onClick={() => { holdLine(false); setMenu(false) }}>Resume</button>
+              <button className="row" type="button" onClick={() => ask("Repeat your last line in the call language only. Do not add anything else.")}>Hear that again</button>
+              <button className="row" type="button" onClick={() => ask("Start the current scene over from the first line. Stay in the call language.")}>Start the scene over</button>
+              <button className="row" type="button" onClick={() => ask(`Explain the last line in ${coach.name}, in one or two sentences, then wait.`)}>Explain in {coach.name}</button>
+              <button className="end" type="button" onClick={() => void hangUp()}>End the call</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </main>
+  )
+}
+
+function PhoneIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3h3l1.5 4-2 1.2a12 12 0 0 0 6.3 6.3L17 12.5 21 14v3a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3h2Z" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
+function PauseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
+      <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
+    </svg>
+  )
+}
+
+function CaptionIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M7 12h6M7 15h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
   )
 }
 

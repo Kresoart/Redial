@@ -2,7 +2,7 @@
 
 Rehearse a phone call before you make it. The first menu, the language you speak, opens on English. The second menu, the language of the call, opens on German. The other person on the line is Grok Voice.
 
-A second screen at `/live` is for a projector. When the call ends, a phone page at `/s/:id` holds the cheat sheet, corrections, and flashcards.
+A stage screen at `/watch` shows a room code and a QR code. Scan it, or open `/join` and type the four digits. During the call, Pause stops the microphone and the other side waits until you resume. When the call ends, a phone page at `/s/:id` holds the cheat sheet, corrections, and flashcards.
 
 ## Run it
 
@@ -12,7 +12,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open the rehearsal page, pick a call (Hausverwaltung, Magistrat, Würstelstand, or your own), and press start. If the microphone is blocked, type a line instead.
+Open the rehearsal page, pick the languages, choose a female or male voice, and press Start the call. Add details about the call if you want. Research stays off unless you turn it on. Female uses Ursa. Male uses Castor.
 
 Without `XAI_API_KEY`, voice and typed replies stay off. **Preview a sample sheet** still fills the projector and the phone page in the languages you picked.
 

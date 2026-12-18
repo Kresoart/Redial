@@ -61,6 +61,7 @@ export type Session = {
   plan: CallPlan | null
   decision: Decision | null
   lookup: boolean
+  voice: "female" | "male"
   created_at: string
   updated_at: string
 }

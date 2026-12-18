@@ -1,8 +1,25 @@
 export class PcmPlayer {
   private next = 0
   private nodes: AudioBufferSourceNode[] = []
+  private analyser: AnalyserNode
+  private samples: Uint8Array<ArrayBuffer>
 
-  constructor(private ctx: AudioContext) {}
+  constructor(private ctx: AudioContext) {
+    this.analyser = ctx.createAnalyser()
+    this.analyser.fftSize = 256
+    this.samples = new Uint8Array(new ArrayBuffer(this.analyser.fftSize))
+    this.analyser.connect(ctx.destination)
+  }
+
+  level(): number {
+    this.analyser.getByteTimeDomainData(this.samples)
+    let sum = 0
+    for (const value of this.samples) {
+      const sample = (value - 128) / 128
+      sum += sample * sample
+    }
+    return Math.min(1, Math.sqrt(sum / this.samples.length) * 4)
+  }
 
   push(base64: string) {
     const bytes = base64ToBytes(base64)
@@ -11,7 +28,7 @@ export class PcmPlayer {
     const buffer = makeBuffer(this.ctx, pcm)
     const source = this.ctx.createBufferSource()
     source.buffer = buffer
-    source.connect(this.ctx.destination)
+    source.connect(this.analyser)
     const startAt = Math.max(this.ctx.currentTime + 0.05, this.next)
     source.start(startAt)
     this.next = startAt + buffer.duration
@@ -34,7 +51,11 @@ export class PcmPlayer {
   }
 }
 
-export async function startMic(ctx: AudioContext, onChunk: (base64: string) => void): Promise<() => void> {
+export async function startMic(
+  ctx: AudioContext,
+  onChunk: (base64: string) => void,
+  onLevel?: (level: number) => void,
+): Promise<() => void> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   })
@@ -44,6 +65,9 @@ export async function startMic(ctx: AudioContext, onChunk: (base64: string) => v
   mute.gain.value = 0
   processor.onaudioprocess = (event) => {
     const input = event.inputBuffer.getChannelData(0)
+    let sum = 0
+    for (const sample of input) sum += sample * sample
+    onLevel?.(Math.min(1, Math.sqrt(sum / Math.max(1, input.length)) * 6))
     const samples = resample(input, ctx.sampleRate, 24000)
     onChunk(bytesToBase64(floatToPcm(samples)))
   }

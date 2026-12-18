@@ -3,23 +3,25 @@
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
-import { language } from "@/lib/languages"
-import { moveTitle, type BoardSession } from "@/lib/types"
-import VoiceMark from "../orb"
+import Logo from "../logo"
+import Waveform from "../wave"
+import { newRoomCode, roomKeyOk } from "@/lib/room"
+import type { BoardSession } from "@/lib/types"
 
 export default function Board({ watch = false }: { watch?: boolean }) {
   const [session, setSession] = useState<BoardSession | null>(null)
   const [origin, setOrigin] = useState("")
   const [boardKey, setBoardKey] = useState("")
-  const [now, setNow] = useState(0)
+  const [translate, setTranslate] = useState(true)
+  const [seconds, setSeconds] = useState(0)
+  const [hiddenId, setHiddenId] = useState("")
 
   useEffect(() => {
     const joined = new URLSearchParams(window.location.search).get("k") ?? ""
-    const key = watch
-      ? localStorage.getItem("redial.watch") || crypto.randomUUID()
-      : joined
+    const stored = localStorage.getItem("redial.watch") ?? ""
+    const key = watch ? (roomKeyOk(stored) && /^\d{4}$/.test(stored) ? stored : newRoomCode()) : joined
     if (watch) localStorage.setItem("redial.watch", key)
-    if (!/^[\w-]{16,80}$/.test(key)) return
+    if (!roomKeyOk(key)) return
     const pull = () => {
       fetch(`/api/live?k=${encodeURIComponent(key)}`)
         .then((response) => response.json())
@@ -35,90 +37,85 @@ export default function Board({ watch = false }: { watch?: boolean }) {
     }
     pull()
     const timer = window.setInterval(pull, 1000)
-    const clock = window.setInterval(() => setNow(Date.now()), 500)
-    return () => {
-      window.clearInterval(timer)
-      window.clearInterval(clock)
-    }
+    return () => window.clearInterval(timer)
   }, [watch])
 
-  const coach = language(session?.coach_lang, "en")
-  const call = language(session?.call_lang, "en")
-  const corrections = session?.scenes.flatMap((scene) => scene.mistakes.map((mistake) => ({ ...mistake, title: scene.title }))) ?? []
-  const report = session?.status === "done" && origin ? `${origin}/s/${session.id}` : ""
-  const turns = session?.turns ?? []
+  useEffect(() => {
+    if (!session || session.status !== "live") return
+    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [session])
+
+  const live = Boolean(session && session.status !== "pending" && session.id !== hiddenId)
+  const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`
+  const turns = (session?.turns ?? []).slice(-3)
   const latest = turns[turns.length - 1]
-  const speaking = latest?.role === "assistant" && now - Date.parse(session?.updated_at || "") < 3500
+  const host = origin ? origin.replace(/^https?:\/\//, "") : ""
+
+  if (!live) {
+    return (
+      <main className="stage-page">
+        <Logo />
+        <section className="invite">
+          <div>
+            <h1>Scan to start the call.</h1>
+            <p className="sub">Point your phone camera at the code. The conversation shows up here as you speak, so everyone in the room can follow along.</p>
+            <div className="steps">
+              <article><b>01</b> Scan the code <span className="muted">with your phone camera</span></article>
+              <article><b>02</b> Pick your languages <span className="muted">and add details if you like</span></article>
+              <article><b>03</b> Start talking <span className="muted">the transcript appears here</span></article>
+            </div>
+          </div>
+          {origin && boardKey ? (
+            <div className="qr-wrap">
+              <div className="finder">
+                <i /><i /><i /><i />
+                <QRCodeSVG value={`${origin}/?k=${boardKey}`} size={280} bgColor="#ffffff" fgColor="#17123A" />
+              </div>
+              <p className="code">No camera? Open {host}/join and enter <b>{boardKey}</b></p>
+            </div>
+          ) : null}
+        </section>
+        {boardKey ? <Link className="laptop" href={`/?k=${boardKey}`}>No phone? Run the call on this laptop →</Link> : null}
+      </main>
+    )
+  }
 
   return (
-    <main className="live">
-      <div className="live-top">
-        <Link className="brand" href="/">
-          <span>Redial</span>
-          <small>Wien</small>
-        </Link>
-        <span>{session ? `${coach.native} · ${call.native}` : ""}</span>
-      </div>
-      {watch && origin && boardKey ? (
-        <div className="watch-invite">
-          <QRCodeSVG value={`${origin}/?k=${boardKey}`} size={168} bgColor="#f3ecdf" fgColor="#1c1612" />
-          <div>
-            <strong>Scan with the phone you will talk on</strong>
-            <p>This screen only watches. Start the call on the phone, and it shows up here.</p>
-            <Link href="/">Make the call on this device</Link>
-          </div>
+    <main className="stage-page">
+      <header className="live-head">
+        <Logo />
+        <div className="pills">
+          <button className={translate ? "pill on" : "pill"} type="button" onClick={() => setTranslate((value) => !value)}>
+            {translate ? "Translation on" : "Translation off"}
+          </button>
+          <button className="pill" type="button" onClick={() => setHiddenId(session?.id || "")}>End session</button>
         </div>
-      ) : null}
-      {!session ? <h1 className="wait">{watch ? "Waiting for the phone" : coach.headings.waiting}</h1> : (
-        <>
-          <div className="live-status">
-            <VoiceMark live={speaking} />
-            <h1>{session.topic || "Redial"} {session.sample ? <small>{coach.headings.sample}</small> : null}</h1>
-          </div>
-          <div className="transcript">
-            {turns.length ? turns.map((turn, index) => (
-              <p key={`${turn.role}-${index}`} className={turn.role === "user" ? "you" : "agent"} dir={turn.role === "user" ? call.dir : coach.dir}>{turn.text}</p>
-            )) : <p className="you">…</p>}
-          </div>
-          <div className="board">
-            <aside className="panel">
-              <h2>The plan</h2>
-              {session.plan?.focus ? <p className="focus">Start here: {session.plan.focus}</p> : null}
-              {session.plan?.beats.length ? session.plan.beats.map((beat, index) => (
-                <p className={session.decision && index + 1 === session.decision.beat && session.decision.move !== "ready" ? "beat on" : "beat"} key={`${beat.title}-${index}`}>
-                  <b>{index + 1}</b> {beat.title}
-                  {beat.goal ? <span>{beat.goal}</span> : null}
-                </p>
-              )) : <p className="fact">…</p>}
-              <h2>{coach.headings.facts}</h2>
-              {session.research?.facts?.length ? session.research.facts.map((fact) => <p className="fact" key={fact} dir={coach.dir}>{fact}</p>) : <p className="fact">…</p>}
-              {session.research?.sources?.map((source) => <p key={source}><a href={source} target="_blank" rel="noopener noreferrer">{source.replace(/^https?:\/\//, "")}</a></p>)}
-            </aside>
-            <section>
-              {session.decision ? (
-                <article className="decision">
-                  <div className="kicker">{moveTitle(session.decision.move)}</div>
-                  {session.decision.line ? <div className="line" dir={call.dir} lang={call.id}>{session.decision.line}</div> : null}
-                  {session.decision.reason ? <p dir={coach.dir}>{session.decision.reason}</p> : null}
-                </article>
-              ) : null}
-              {corrections.map((item, index) => (
-                <article className="correction" key={`${item.said}-${index}`}>
-                  <div className="said" dir={call.dir} lang={call.id}>{item.said}</div>
-                  <span className="correct" dir={call.dir} lang={call.id}>{item.correct}</span>
-                  {item.note ? <p dir={coach.dir}>{item.note}</p> : null}
-                </article>
-              ))}
-              {report ? (
-                <div className="qr">
-                  <QRCodeSVG value={report} size={220} bgColor="#f3ecdf" fgColor="#1c1612" />
-                  <strong>{coach.sheetReady}</strong>
-                </div>
-              ) : null}
-            </section>
-          </div>
-        </>
-      )}
+      </header>
+      <div className="live-wave">
+        <Waveform mode={latest?.role === "assistant" ? "speaking" : "listening"} level={latest?.role === "assistant" ? 0.7 : 0.3} />
+        <p className="timer">{clock}</p>
+      </div>
+      <div className="thread">
+        {turns.map((turn, index) => {
+          const current = index === turns.length - 1 && turn.role === "user"
+          const label = turn.role === "user" ? "You" : (session?.topic || "Them")
+          if (current) {
+            return (
+              <article className="speaking-card" key={`${turn.role}-${index}`}>
+                <div className="live-dot"><i />You&apos;re speaking</div>
+                <p className="said-line">{turn.text}<span className="caret" /></p>
+              </article>
+            )
+          }
+          return (
+            <article className={turn.role === "user" ? "bubble you" : "bubble them"} key={`${turn.role}-${index}`}>
+              <span className="who">{label}</span>
+              <p className="said-line">{turn.text}</p>
+            </article>
+          )
+        })}
+      </div>
     </main>
   )
 }

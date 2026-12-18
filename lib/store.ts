@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import { sql } from "./db"
+import { roomKeyOk } from "./room"
 import type { BoardSession, CallPlan, Decision, Learner, PublicSession, Report, Research, Scene, Session, SessionStatus, Turn } from "./types"
 
 type SessionRow = {
@@ -21,6 +22,7 @@ type SessionRow = {
   plan: unknown
   decision: unknown
   lookup: boolean
+  voice: string
   created_at: Date | string
   updated_at: Date | string
 }
@@ -79,6 +81,7 @@ function mapSession(row: SessionRow): Session {
     plan: parseJson<CallPlan | null>(row.plan, null),
     decision: parseJson<Decision | null>(row.decision, null),
     lookup: Boolean(row.lookup),
+    voice: row.voice === "male" ? "male" : "female",
     created_at: asIso(row.created_at),
     updated_at: asIso(row.updated_at),
   }
@@ -126,6 +129,7 @@ export function toPublic(session: Session): PublicSession {
     plan: session.plan,
     decision: session.decision,
     lookup: session.lookup,
+    voice: session.voice,
     created_at: session.created_at,
     updated_at: session.updated_at,
   }
@@ -148,6 +152,7 @@ export function toBoard(session: Session): BoardSession {
     plan: pub.plan,
     decision: pub.decision,
     lookup: pub.lookup,
+    voice: pub.voice,
     created_at: pub.created_at,
     updated_at: pub.updated_at,
     turns: session.turns,
@@ -158,10 +163,10 @@ export async function insertSession(session: Session): Promise<Session> {
   await sql(
     `insert into sessions (
       id, token, caller_id, status, sample, coach_lang, call_lang,
-      scenario, topic, name, scenes, research, report, turns, board_key, plan, decision, lookup, created_at, updated_at
+      scenario, topic, name, scenes, research, report, turns, board_key, plan, decision, lookup, voice, created_at, updated_at
     ) values (
       $1, $2, $3, $4, $5, $6, $7,
-      $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::jsonb, $17::jsonb, $18, $19::timestamptz, $20::timestamptz
+      $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::jsonb, $17::jsonb, $18, $19, $20::timestamptz, $21::timestamptz
     )`,
     [
       session.id,
@@ -182,6 +187,7 @@ export async function insertSession(session: Session): Promise<Session> {
       session.plan ? JSON.stringify(session.plan) : null,
       session.decision ? JSON.stringify(session.decision) : null,
       session.lookup,
+      session.voice,
       session.created_at,
       session.updated_at,
     ],
@@ -236,7 +242,7 @@ export async function saveSessionFields(
 }
 
 export async function latestForBoard(boardKey: string): Promise<Session | null> {
-  if (!/^[\w-]{16,80}$/.test(boardKey)) return null
+  if (!roomKeyOk(boardKey)) return null
   const rows = await sql<SessionRow>(
     `select * from sessions
      where board_key = $1
