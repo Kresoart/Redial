@@ -200,7 +200,29 @@ textarea {
 .tip { margin-top: 12px; background: var(--tip); border: 1px solid var(--tip-line); border-radius: 18px; font-size: 15px; line-height: 1.45; }
 .tip b { font-weight: 700; }
 .tip s { color: var(--wrong); }
-.controls { margin-top: auto; padding: 36px 0 8px; display: flex; align-items: center; justify-content: center; gap: 28px; }
+.volume { width: min(280px, 100%); display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.volume input { flex: 1; accent-color: var(--violet); }
+.call .pill { margin-top: 10px; }
+.transcript {
+  width: 100%;
+  flex: 1;
+  min-height: 160px;
+  margin-top: 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 36px 2px 28px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
+.transcript .line strong { display: block; font-size: 17px; line-height: 1.35; }
+.transcript .line.you { text-align: end; }
+.transcript .who { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 700; }
+.transcript .line.you .who { color: var(--violet); }
+.transcript .line .who { color: var(--blue); }
+.transcript .gloss { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.controls { margin-top: auto; padding: 18px 0 8px; display: flex; align-items: center; justify-content: center; gap: 28px; }
 .round {
   width: 60px;
   height: 60px;
@@ -303,7 +325,18 @@ textarea {
 .pill.on { background: var(--ink); color: white; border-color: var(--ink); }
 .live-wave { display: grid; justify-items: center; }
 .live-wave .wave { width: min(720px, 100%); height: 120px; }
-.thread { width: min(1100px, 100%); margin: 10px auto 0; display: grid; gap: 18px; }
+.thread {
+  width: min(1100px, 100%);
+  max-height: calc(100vh - 250px);
+  margin: 10px auto 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  padding: 48px 8px 56px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 72px, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 72px, #000 calc(100% - 72px), transparent);
+}
 .bubble { max-width: 78%; }
 .bubble.them { justify-self: start; }
 .bubble.you { justify-self: end; text-align: end; }

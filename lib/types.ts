@@ -28,7 +28,7 @@ export type Report = {
   next_step: string
   source: "grok" | "rehearsal"
 }
-export type Turn = { role: "user" | "assistant"; text: string }
+export type Turn = { role: "user" | "assistant"; text: string; gloss?: string }
 export type Beat = { title: string; goal: string }
 export type CallPlan = { beats: Beat[]; focus: string }
 export type NextMove = "drill_line" | "retry_beat" | "next_beat" | "ready"

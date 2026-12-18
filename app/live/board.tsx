@@ -1,10 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
 import Logo from "../logo"
 import Waveform from "../wave"
+import { splitCaption } from "@/lib/lines"
 import { roomKeyOk } from "@/lib/room"
 import type { BoardSession } from "@/lib/types"
 
@@ -16,6 +17,7 @@ export default function Board({ watch = false }: { watch?: boolean }) {
   const [translate, setTranslate] = useState(true)
   const [seconds, setSeconds] = useState(0)
   const [hiddenId, setHiddenId] = useState("")
+  const logRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const joined = new URLSearchParams(window.location.search).get("k") ?? ""
@@ -74,8 +76,14 @@ export default function Board({ watch = false }: { watch?: boolean }) {
 
   const live = Boolean(session && session.status !== "pending" && session.id !== hiddenId)
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`
-  const turns = (session?.turns ?? []).slice(-3)
+  const turns = session?.turns ?? []
   const latest = turns[turns.length - 1]
+
+  useEffect(() => {
+    const log = logRef.current
+    if (!log) return
+    log.scrollTo({ top: log.scrollHeight, behavior: "smooth" })
+  }, [session?.turns])
   const host = origin ? origin.replace(/^https?:\/\//, "") : ""
 
   if (!live) {
@@ -122,22 +130,15 @@ export default function Board({ watch = false }: { watch?: boolean }) {
         <Waveform mode={latest?.role === "assistant" ? "speaking" : "listening"} level={latest?.role === "assistant" ? 0.7 : 0.3} />
         <p className="timer">{clock}</p>
       </div>
-      <div className="thread">
+      <div className="thread" ref={logRef}>
         {turns.map((turn, index) => {
-          const current = index === turns.length - 1 && turn.role === "user"
+          const heard = turn.gloss ? { line: turn.text, gloss: turn.gloss } : splitCaption(turn.text)
           const label = turn.role === "user" ? "You" : (session?.topic || "Them")
-          if (current) {
-            return (
-              <article className="speaking-card" key={`${turn.role}-${index}`}>
-                <div className="live-dot"><i />You&apos;re speaking</div>
-                <p className="said-line">{turn.text}<span className="caret" /></p>
-              </article>
-            )
-          }
           return (
             <article className={turn.role === "user" ? "bubble you" : "bubble them"} key={`${turn.role}-${index}`}>
               <span className="who">{label}</span>
-              <p className="said-line">{turn.text}</p>
+              <p className="said-line">{heard.line}</p>
+              {translate && heard.gloss ? <p className="tr">{heard.gloss}</p> : null}
             </article>
           )
         })}

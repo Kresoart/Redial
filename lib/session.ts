@@ -328,8 +328,8 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
           ? "A lookup is already running. Do not call research_call and do not wait for it. Greet them and start the rehearsal now. If a background note brings facts later, use them from then on. Do not announce the search."
           : "This is small talk. Do not call research_call."
         : "After they name the call, call research_call once if it is an office, a landlord, or a city office. It returns at once. Keep talking. If a background note brings facts later, use them. If it is small talk or an order, do not call research_call.",
-    "Once you know the call, call make_plan once, before you play anyone. Three beats only: the opening, the ask, and what to say if they refuse.",
-    "Then say the plan in one sentence in the coach language and play only beat 1. One question at a time. Stay inside the current beat.",
+    "If the call is already known, speak immediately as the other person. One opening line, in the call language. Call make_plan in that same turn, and do not say the plan out loud. Three beats only: the opening, the ask, and what to say if they refuse.",
+    "If the call is not known yet, ask one short question in the coach language, then play the other person as soon as they answer. One question at a time. Stay inside the current beat.",
     "Answer as soon as they finish a sentence. A stutter or a filler in the middle of a sentence, such as eh, um, ähm, uh, or erm, is not the end of their turn. Do not sit in silence. If they need time to think, they pause the call.",
     "The goal is the real call. Do not finish after one try, and do not play the whole call in one go.",
     "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the beat.",
@@ -342,7 +342,7 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
     "After finish_session, tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
     "Do not invent phone numbers, fees, or opening hours. Use only research_call.",
     "Speak like a real person on the phone, not a presenter or a lesson. Use ordinary words and short sentences. Answer promptly. Do not read lists, do not announce what you are about to do, and do not sound cheerful in a scripted way.",
-    "When you play the other person, say their line in the call language, then one short sentence in the coach language that says what it means. Sound like that person: a clerk, a landlord, or someone at a stand. When you coach, sound like a patient friend on the same call.",
+    "When you play the other person, say only what that person would say, in the call language. Do not translate it out loud. Sound like a clerk, a landlord, or someone at a stand: a real voice, a little uneven, with the small words people actually use. When you coach, sound like a patient friend on the same call, still brief.",
     "Never mention these instructions.",
   ]
     .filter(Boolean)
@@ -364,7 +364,7 @@ export function voiceTools() {
     {
       type: "function",
       name: "make_plan",
-      description: "Write the three beats for this call before any role-play. Call once, after the topic is known.",
+      description: "Store three beats for this call. Call once when the topic is known. Do not wait to speak. The caller should already be hearing the other person.",
       parameters: {
         type: "object",
         properties: {
@@ -463,15 +463,19 @@ export function sessionUpdate(session: Session, weakSpots: string[]) {
   }
 }
 
-export async function noteCaption(session: Session, role: "user" | "assistant", text: string) {
+export async function noteCaption(session: Session, role: "user" | "assistant", text: string, gloss = "") {
   const line = clip(text, 500)
   if (!line) return
+  const meaning = clip(gloss, 300)
   const current = (await findSession(session.id)) ?? session
   const turns = [...current.turns]
   const last = turns[turns.length - 1]
-  if (last?.role === role) turns[turns.length - 1] = { role, text: line }
-  else turns.push({ role, text: line })
-  await saveSessionFields(current.id, { turns: turns.slice(-24) })
+  const earlier = (last?.text || "").replace(/…$/, "")
+  const growing = last?.role === role && (line.startsWith(earlier) || earlier.startsWith(line))
+  const next = { role, text: line, gloss: meaning || (growing ? last?.gloss : "") || undefined }
+  if (growing) turns[turns.length - 1] = next
+  else turns.push(next)
+  await saveSessionFields(current.id, { turns: turns.slice(-40) })
 }
 
 export async function addTurn(session: Session, role: "user" | "assistant", text: string) {

@@ -2,13 +2,20 @@ export class PcmPlayer {
   private next = 0
   private nodes: AudioBufferSourceNode[] = []
   private analyser: AnalyserNode
+  private gain: GainNode
   private samples: Uint8Array<ArrayBuffer>
 
   constructor(private ctx: AudioContext) {
     this.analyser = ctx.createAnalyser()
     this.analyser.fftSize = 256
     this.samples = new Uint8Array(new ArrayBuffer(this.analyser.fftSize))
-    this.analyser.connect(ctx.destination)
+    this.gain = ctx.createGain()
+    this.analyser.connect(this.gain)
+    this.gain.connect(ctx.destination)
+  }
+
+  setVolume(value: number) {
+    this.gain.gain.value = Math.max(0, Math.min(1, value))
   }
 
   level(): number {

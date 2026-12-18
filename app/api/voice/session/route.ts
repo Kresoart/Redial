@@ -42,8 +42,8 @@ export async function POST(request: Request) {
     session_update: sessionUpdate(session, weak),
     kickoff: session.topic
       ? session.lookup && session.scenario !== "wuerstelstand"
-        ? "The caller just picked up. Greet them in one sentence, call make_plan, then play only beat 1. A lookup is already running. Do not call research_call and do not wait."
-        : "The caller just picked up. Greet them in one sentence, call make_plan, then play only beat 1. Do not call research_call."
-      : "The caller just picked up. Greet them in one sentence and ask what call they want to practice. Do not invent the situation. After they name it, call make_plan and play only beat 1.",
+        ? "Start the practice now. Speak only as the other person: one opening line in the call language. Call make_plan in this same turn, but speak first. Do not greet as a coach and do not explain the plan. A lookup is already running. Do not call research_call and do not wait."
+        : "Start the practice now. Speak only as the other person: one opening line in the call language. Call make_plan in this same turn, but speak first. Do not greet as a coach and do not explain the plan. Do not call research_call."
+      : "Ask one short question: what call they want to practice. Do not invent the situation. As soon as they answer, speak as the other person. Call make_plan then, and do not explain the plan.",
   })
 }

@@ -11,6 +11,6 @@ export async function POST(request: Request) {
   if ("error" in found) return json({ ok: false, error: found.error }, found.status)
   if (!allow(`caption:${found.session.id}`, 120, 60 * 1000)) return json({ ok: true, skipped: true })
   const role = body.role === "user" ? "user" : "assistant"
-  await noteCaption(found.session, role, clip(body.text, 500))
+  await noteCaption(found.session, role, clip(body.text, 500), clip(body.gloss, 300))
   return json({ ok: true })
 }

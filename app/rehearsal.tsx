@@ -6,6 +6,7 @@ import { PcmPlayer, startMic } from "./audio"
 import Logo from "./logo"
 import Waveform, { type WaveMode } from "./wave"
 import { language, withName } from "@/lib/languages"
+import { splitCaption } from "@/lib/lines"
 import { roomKeyOk } from "@/lib/room"
 import type { PublicSession } from "@/lib/types"
 
@@ -31,7 +32,7 @@ const CHIPS = [
 ] as const
 
 type Phase = "idle" | "connecting" | "live" | "ending" | "done"
-type Caption = { role: "you" | "agent"; text: string }
+type Caption = { role: "you" | "agent"; text: string; gloss?: string }
 
 export default function Rehearsal() {
   const [callerId, setCallerId] = useState("")
@@ -54,6 +55,8 @@ export default function Rehearsal() {
   const [paused, setPaused] = useState(false)
   const [menu, setMenu] = useState(false)
   const [showCaptions, setShowCaptions] = useState(true)
+  const [showGloss, setShowGloss] = useState(true)
+  const [volume, setVolume] = useState(1)
   const [elapsed, setElapsed] = useState(0)
   const [level, setLevel] = useState(0)
   const socket = useRef<WebSocket | null>(null)
@@ -68,6 +71,7 @@ export default function Rehearsal() {
   const pausedRef = useRef(false)
   const playAudio = useRef(true)
   const micLevel = useRef(0)
+  const logRef = useRef<HTMLDivElement>(null)
 
   const coach = language(coachLang, "en")
   const call = language(callLang, "en")
@@ -85,6 +89,7 @@ export default function Rehearsal() {
     const storedCoach = localStorage.getItem("redial.coach") || localStorage.getItem("generalprobe.coach")
     const storedCall = localStorage.getItem("redial.callIn")
     const storedVoice = localStorage.getItem("redial.voice")
+    const storedVolume = Number(localStorage.getItem("redial.volume"))
     const storedName = localStorage.getItem("redial.name") || localStorage.getItem("generalprobe.name") || ""
 
     fetch(`/api/learner?caller_id=${encodeURIComponent(storedCaller)}&secret=${encodeURIComponent(storedSecret)}`)
@@ -98,6 +103,7 @@ export default function Rehearsal() {
         else if (payload?.seen_before && payload.coach_lang) setCoachLang(payload.coach_lang)
         if (storedCall) setCallLang(storedCall)
         if (storedVoice === "male" || storedVoice === "female") setVoice(storedVoice)
+        if (Number.isFinite(storedVolume)) setVolume(Math.max(0, Math.min(1, storedVolume)))
         if (storedName) setName(storedName)
         else if (payload?.seen_before && payload.name) setName(payload.name)
         if (payload?.seen_before) {
@@ -113,6 +119,7 @@ export default function Rehearsal() {
         if (storedCoach) setCoachLang(storedCoach)
         if (storedCall) setCallLang(storedCall)
         if (storedVoice === "male" || storedVoice === "female") setVoice(storedVoice)
+        if (Number.isFinite(storedVolume)) setVolume(Math.max(0, Math.min(1, storedVolume)))
         if (storedName) setName(storedName)
       })
 
@@ -158,6 +165,12 @@ export default function Rehearsal() {
     }, 80)
     return () => window.clearInterval(timer)
   }, [phase, notice, coach.speaking])
+
+  useEffect(() => {
+    const log = logRef.current
+    if (!log) return
+    log.scrollTo({ top: log.scrollHeight, behavior: "smooth" })
+  }, [captions, phase])
 
   function remember() {
     localStorage.setItem("redial.coach", coachLang)
@@ -205,6 +218,7 @@ export default function Rehearsal() {
     const audio = new AudioContext()
     await audio.resume()
     player.current = new PcmPlayer(audio)
+    player.current.setVolume(volume)
     const response = await fetch("/api/voice/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -283,6 +297,7 @@ export default function Rehearsal() {
         if (text) {
           setCaptions((current) => commitAgent(current, text))
           shareLine("assistant", text, false)
+          void glossLine(text)
         }
         if (playAudio.current) setNotice(coach.listening)
       }
@@ -314,13 +329,13 @@ export default function Rehearsal() {
     }
   }
 
-  function shareLine(role: "user" | "assistant", text: string, partialLine: boolean) {
+  function shareLine(role: "user" | "assistant", text: string, partialLine: boolean, gloss = "") {
     const send = () => {
       if (!sessionId.current || !token.current || !text.trim()) return
       void fetch("/api/caption", {
         method: "POST",
         headers: { "content-type": "application/json", "x-session-token": token.current },
-        body: JSON.stringify({ session_id: sessionId.current, role, text }),
+        body: JSON.stringify({ session_id: sessionId.current, role, text, gloss }),
       })
     }
     if (!partialLine) {
@@ -330,6 +345,29 @@ export default function Rehearsal() {
     }
     window.clearTimeout(captionTimer.current)
     captionTimer.current = window.setTimeout(send, 400)
+  }
+
+  async function glossLine(text: string) {
+    if (coachLang === callLang || !sessionId.current || !token.current) return
+    const response = await fetch("/api/translate", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-session-token": token.current },
+      body: JSON.stringify({ session_id: sessionId.current, text }),
+    })
+    const body = await response.json()
+    const gloss = typeof body.gloss === "string" ? body.gloss.trim() : ""
+    if (!gloss) return
+    setCaptions((current) => {
+      const next = [...current]
+      for (let index = next.length - 1; index >= 0; index -= 1) {
+        if (next[index].role === "agent" && next[index].text.replace(/…$/, "") === text) {
+          next[index] = { ...next[index], gloss }
+          break
+        }
+      }
+      return next
+    })
+    shareLine("assistant", text, false, gloss)
   }
 
   async function armMic(audio: AudioContext, ws: WebSocket) {
@@ -481,8 +519,6 @@ export default function Rehearsal() {
   }
 
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`
-  const lastAgent = [...captions].reverse().find((caption) => caption.role === "agent")
-  const heard = splitCaption((lastAgent?.text || "").replace(/…$/, ""))
   const mistake = board?.scenes.flatMap((scene) => scene.mistakes).at(-1)
   const mode: WaveMode = paused ? "paused" : notice === coach.speaking ? "speaking" : phase === "connecting" ? "thinking" : "listening"
   const title = shortTitle(topic)
@@ -556,12 +592,40 @@ export default function Rehearsal() {
       <h2>{title}</h2>
       <Waveform mode={mode} level={level} tall />
       <p className="timer">{clock}</p>
+      <label className="volume">
+        <span>Voice</span>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={volume}
+          aria-label="Voice volume"
+          onChange={(event) => {
+            const next = Number(event.target.value)
+            setVolume(next)
+            player.current?.setVolume(next)
+            localStorage.setItem("redial.volume", String(next))
+          }}
+        />
+      </label>
+      <button className={showGloss ? "pill on" : "pill"} type="button" onClick={() => setShowGloss((value) => !value)}>
+        {showGloss ? "Translation on" : "Translation off"}
+      </button>
       {searching ? <p className="sub">Looking up the office pages.</p> : null}
-      {showCaptions && heard.line ? (
-        <article className="card caption">
-          <strong dir={call.dir} lang={call.id}>{heard.line}</strong>
-          {heard.gloss ? <span className="gloss" dir={coach.dir} lang={coach.id}>{heard.gloss}</span> : null}
-        </article>
+      {showCaptions ? (
+        <div className="transcript" ref={logRef}>
+          {captions.map((caption, index) => {
+            const heard = caption.gloss ? { line: caption.text.replace(/…$/, ""), gloss: caption.gloss } : splitCaption(caption.text)
+            return (
+              <article className={caption.role === "you" ? "line you" : "line"} key={`${caption.role}-${index}`}>
+                <span className="who">{caption.role === "you" ? "You" : title}</span>
+                <strong dir={caption.role === "you" ? coach.dir : call.dir}>{heard.line}</strong>
+                {showGloss && caption.role === "agent" && heard.gloss ? <span className="gloss" dir={coach.dir}>{heard.gloss}</span> : null}
+              </article>
+            )
+          })}
+        </div>
       ) : null}
       {mistake?.correct ? (
         <article className="tip" dir={call.dir} lang={call.id}>
@@ -635,13 +699,6 @@ function shortTitle(topic: string): string {
   const first = text.split(/[.!?]/)[0].trim()
   if (first.length <= 28) return first
   return first.slice(0, 28).replace(/\s+\S*$/, "")
-}
-
-function splitCaption(text: string): { line: string; gloss: string } {
-  const clean = text.trim()
-  const match = clean.match(/^(.+?[.!?])\s+(.+)$/)
-  if (!match || match[2].trim().length < 8) return { line: clean, gloss: "" }
-  return { line: match[1].trim(), gloss: match[2].trim() }
 }
 
 function upsertPartial(captions: Caption[], text: string): Caption[] {
