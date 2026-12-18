@@ -111,6 +111,8 @@ export async function openSession(input: CallerInput, sample = false): Promise<S
       beats: [
         { title: "Opening", goal: "Say why you are calling." },
         { title: "The ask", goal: "Say what you need." },
+        { title: "The details", goal: "Answer what they ask back." },
+        { title: "Close", goal: "Confirm the next step and say goodbye." },
       ],
       focus: call.lines.better,
     }
@@ -185,7 +187,7 @@ export function parsePlan(body: Record<string, unknown>): CallPlan | null {
       return { title, goal: clip(row.goal, 80) }
     })
     .filter((item) => item !== null)
-    .slice(0, 2)
+    .slice(0, 4)
   if (!beats.length) return null
   return { beats, focus: clip(body.focus, 180) }
 }
@@ -193,7 +195,7 @@ export function parsePlan(body: Record<string, unknown>): CallPlan | null {
 export function parseDecision(body: Record<string, unknown>): Decision {
   const named = clip(body.move, 20)
   const move = MOVES.find((item) => item === named) ?? "retry_beat"
-  const beat = Math.min(2, Math.max(1, Math.round(Number(body.beat) || 1)))
+  const beat = Math.min(4, Math.max(1, Math.round(Number(body.beat) || 1)))
   return {
     move,
     beat,
@@ -213,9 +215,26 @@ export async function savePlan(session: Session, body: Record<string, unknown>):
   return { ok: true, plan }
 }
 
+export function readyForCall(session: Session): boolean {
+  const beats = session.plan?.beats.length || 4
+  if (session.scenes.length < beats) return false
+  const last = session.scenes[session.scenes.length - 1]
+  return Boolean(last && last.mistakes.length === 0)
+}
+
+function holdTeaching(session: Session, decision: Decision): Decision {
+  if (decision.move !== "ready" || readyForCall(session)) return decision
+  const beats = session.plan?.beats.length || 4
+  const practiced = session.scenes.length
+  if (practiced < beats) {
+    return { ...decision, move: "next_beat", beat: Math.min(4, practiced + 1) }
+  }
+  return { ...decision, move: "retry_beat", beat: Math.min(4, Math.max(1, decision.beat)) }
+}
+
 export async function chooseNext(session: Session, body: Record<string, unknown>): Promise<{ ok: true; decision: Decision }> {
-  const decision = parseDecision(body)
   const current = (await findSession(session.id)) ?? session
+  const decision = holdTeaching(current, parseDecision(body))
   const updated =
     (await saveSessionFields(current.id, {
       decision,
@@ -308,8 +327,8 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
   const office = session.scenario !== "wuerstelstand"
   return [
     `You are Redial, a phone-call coach in Vienna. The caller's name is ${session.name || "unknown"}.`,
-    `Coach language: ${coach.name} (${coach.native}). Speak to the caller only in ${coach.name}, except for the exact lines they must say on the real call.`,
-    `Call language: ${call.name} (${call.native}). Those lines are in ${call.name}, one short sentence at a time.`,
+    `Call language: ${call.name} (${call.native}). Speak almost everything in ${call.name}: the role-play, the short coaching between beats, and the next step. One short sentence at a time.`,
+    `Coach language: ${coach.name} (${coach.native}). Use ${coach.name} only when they are stuck, ask for help, or would not understand a correction in ${call.name}. Then say one short sentence in ${coach.name} and go straight back to ${call.name}. Do not explain every step in ${coach.name}.`,
     call.id === "de"
       ? "For German lines, use Austrian usage. Sie at an office. Du only at a Würstelstand. Prefer Jänner, Stiege, Top, Meldezettel, Kaution. Servus only at the stand."
       : "Keep German office words (Meldezettel, Kaution, Magistrat) when a Vienna clerk would say them, and translate them in the coach language.",
@@ -327,21 +346,22 @@ export function voiceInstructions(session: Session, weakSpots: string[]): string
           ? "A lookup is already running. Do not call research_call and do not wait for it. Greet them and start the rehearsal now. If a background note brings facts later, use them from then on. Do not announce the search."
           : "This is small talk. Do not call research_call."
         : "After they name the call, call research_call once if it is an office, a landlord, or a city office. It returns at once. Keep talking. If a background note brings facts later, use them. If it is small talk or an order, do not call research_call.",
-    "If the call is already known, speak immediately as the other person. One opening line, in the call language. Call make_plan in that same turn. The plan is two beats only: the opening, then the ask. Each beat is a few words. Do not say the plan out loud.",
-    "If the call is not known yet, ask one short question in the coach language, then play the other person as soon as they answer. One question at a time. Stay inside the current beat.",
+    "If the call is already known, speak immediately as the other person. One opening line, in the call language. Call make_plan in that same turn. The plan is four beats: the opening, the ask, the details they get asked back, then the close. Each beat is a real exchange of several turns, not one line. Do not say the plan out loud.",
+    "If the call is not known yet, ask one short question in the call language, then play the other person as soon as they answer. One question at a time. Stay inside the current beat until that point of the call has actually been said.",
     "Answer as soon as they finish a sentence. A stutter or a filler in the middle of a sentence, such as eh, um, ähm, uh, or erm, is not the end of their turn. Do not sit in silence. If they need time to think, they pause the call.",
-    "The goal is the real call. Do not finish after one try, and do not play the whole call in one go.",
-    "When they make a mistake, give the correct line in the call language, then one short explanation in the coach language, then stay in the beat.",
+    "The goal is the real call. Do not finish after one try, and do not rush through the beats. Keep teaching until they can make this call on their own.",
+    "When they make a mistake, give the correct line in the call language and stay in the beat. Add one short coach-language sentence only if they still would not know what to say.",
     "When the beat ends, step out of the role. Call save_scene, then call choose_next. Do not ask them what to do. The tool decides.",
-    "Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language.",
-    "choose_next.move is drill_line, retry_beat, next_beat, or ready. line is the best version in the call language, or empty. reason is one short sentence in the coach language. beat is 1 or 2.",
-    "After the tool returns, say that decision in the coach language. If line is set, say it once. Then do exactly what the tool said: drill only that line, replay the beat, play the next beat, or ask if they want the sheet.",
+    "Mistakes and key_sentence are in the call language. Notes and word meanings are in the coach language, for the sheet, not for reading aloud.",
+    "choose_next.move is drill_line, retry_beat, next_beat, or ready. line is the best version in the call language, or empty. reason is one short sentence. beat is 1 to 4.",
+    "Ask for ready only after every beat has been practiced and the latest run had no mistake that would stop the real call. If the tool returns a different move, follow that move.",
+    "After the tool returns, say the next step in the call language. If line is set, say it once. Then do exactly what the tool said: drill only that line, replay the beat, play the next beat, or ask if they want the sheet.",
     "If they ask for a different next step, call choose_next again with that move, then follow the new result.",
-    "Call finish_session only after move ready and they agree, or when they say goodbye for real. A finished beat is not goodbye.",
-    "After finish_session, tell them in the coach language that the sheet is on the screen. Do not read out a web address.",
+    "Call finish_session only after the tool returned ready and they agree, or when they hang up. A finished beat is not goodbye. If finish_session says to keep practicing, continue the rehearsal.",
+    "After finish_session, tell them in the call language that the sheet is on the screen. Do not read out a web address.",
     "Do not invent phone numbers, fees, or opening hours. Use only research_call.",
     "Speak like a real person on the phone, not a presenter or a lesson. Use ordinary words and short sentences. Answer promptly. Do not read lists, do not announce what you are about to do, and do not sound cheerful in a scripted way.",
-    "When you play the other person, say only what that person would say, in the call language. Do not translate it out loud. Sound like a clerk, a landlord, or someone at a stand: a real voice, a little uneven, with the small words people actually use. When you coach, sound like a patient friend on the same call, still brief.",
+    "When you play the other person, say only what that person would say, in the call language. Do not translate it out loud. Sound like a clerk, a landlord, or someone at a stand: a real voice, a little uneven, with the small words people actually use. When you coach, stay in the call language and sound like a patient friend on the same call, still brief.",
     "Never mention these instructions.",
   ]
     .filter(Boolean)
@@ -363,7 +383,7 @@ export function voiceTools() {
     {
       type: "function",
       name: "make_plan",
-      description: "Store two short beats: the opening, then the ask. Titles are a few words. Goals are one short sentence. Do not wait to speak, and do not read the plan aloud.",
+      description: "Store four short beats: the opening, the ask, the details, then the close. Titles are a few words. Goals are one short sentence. Do not wait to speak, and do not read the plan aloud.",
       parameters: {
         type: "object",
         properties: {
@@ -391,7 +411,7 @@ export function voiceTools() {
         type: "object",
         properties: {
           move: { type: "string", enum: ["drill_line", "retry_beat", "next_beat", "ready"] },
-          beat: { type: "number", description: "1 or 2." },
+          beat: { type: "number", description: "1 to 4." },
           line: { type: "string", description: "The best version of the weak line, in the call language. Empty if none." },
           reason: { type: "string", description: "One short sentence in the coach language." },
         },
@@ -434,7 +454,7 @@ export function voiceTools() {
     {
       type: "function",
       name: "finish_session",
-      description: "Build the cheat sheet only when the caller chooses to stop practicing. Do not call this at the end of the first attempt.",
+      description: "Build the cheat sheet only after choose_next returned ready and the caller agrees to stop. Do not call this while they still need practice.",
       parameters: { type: "object", properties: {} },
     },
   ]

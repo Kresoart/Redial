@@ -41,10 +41,10 @@ export async function typedTurn(
     system: `${voiceInstructions(fresh, [])}
 You are answering a typed line, not a live voice socket.
 Return JSON: {"reply":"","plan":null,"scene":null,"decision":null,"finished":false}.
-reply is what you say now, coach language plus any call-language line.
-plan is null, or {focus, beats:[{title,goal}]} once, when the call is known and no plan exists yet. Two short beats only.
+reply is what you say now, almost all in the call language. Use the coach language only for a short correction or when they ask for help.
+plan is null, or {focus, beats:[{title,goal}]} once, when the call is known and no plan exists yet. Four beats: opening, ask, details, close.
 scene is null, or {title, key_sentence, mistakes:[{said,correct,note}], new_words:[{word,meaning}]} when a beat just finished.
-decision is null, or {move, beat, line, reason} when a beat just finished. move is drill_line, retry_beat, next_beat, or ready.
+decision is null, or {move, beat, line, reason} when a beat just finished. move is drill_line, retry_beat, next_beat, or ready. ready only after every beat was practiced and the latest run had no blocking mistake.
 finished is true only after decision.move is ready and the caller agrees to stop. Do not set finished after the first beat.
 Research notes: ${researchNote || "none"}`,
     user: history,
@@ -64,8 +64,9 @@ Research notes: ${researchNote || "none"}`,
     await chooseNext(fresh, decision as Record<string, unknown>)
   }
   let reportPath = ""
-  if (payload?.finished === true) {
-    const done = await finishSession(fresh, {})
+  const latest = (await findSession(fresh.id)) ?? fresh
+  if (payload?.finished === true && latest.decision?.move === "ready") {
+    const done = await finishSession(latest, {})
     reportPath = done.report_path
   }
   return { ok: true, reply, finished: Boolean(reportPath), report_path: reportPath }

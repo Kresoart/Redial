@@ -30,8 +30,8 @@ German on the call uses Austrian usage (Sie at an office, du at a Würstelstand)
 The browser holds a short-lived voice token. Tool calls land here, with header `X-Session-Token`:
 
 - `POST /api/research_call` `{ "session_id", "topic" }` only when the caller turned lookup on. Apify searches official Vienna pages while the call continues, and is given up to about 22 seconds. Olostep is used only if Apify returns nothing. Otherwise the call continues with `{ "ok": false }`.
-- `POST /api/plan` stores two short beats: the opening, then the ask. The caller hears the other person first. The plan is not read aloud.
-- `POST /api/choose_next` stores the next move after a beat: drill one line, run the beat again, go to the next beat, or stop because the real call is safe.
+- `POST /api/plan` stores four short beats: the opening, the ask, the details, then the close. The caller hears the other person first. The plan is not read aloud.
+- `POST /api/choose_next` stores the next move after a beat: drill one line, run the beat again, go to the next beat, or stop only when every beat has been practiced and the latest run had no mistake.
 - `POST /api/save_scene` stores mistakes, new words, and one key sentence.
 - `POST /api/finish_session` writes the cheat sheet and returns `report_path`. The agent calls it only after the caller agrees to stop.
 - `GET /api/learner?caller_id=` with header `X-Learner-Secret` returns name, weak spots, and the languages for a return visit.

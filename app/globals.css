@@ -23,6 +23,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; max-width: 100%; overflow-x: hidden; background: var(--bg); color: var(--ink); }
+html.call-lock, body.call-lock { height: 100%; overflow: hidden; overscroll-behavior: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; }
 button { cursor: pointer; }
@@ -181,37 +182,43 @@ textarea {
 
 .call {
   width: min(390px, 100%);
-  min-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   margin: 0 auto;
-  padding: 42px 22px 28px;
+  padding: 28px 18px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow: hidden;
 }
-.call h2 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 22px; letter-spacing: -0.03em; text-align: center; line-height: 1.15; }
+.call h2 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 22px; letter-spacing: -0.03em; text-align: center; line-height: 1.15; flex-shrink: 0; }
 .wave { width: min(280px, 86%); height: auto; filter: drop-shadow(0 0 8px rgba(102, 17, 221, 0.28)); }
-.wave.tall { height: 128px; margin: 28px 0 6px; }
-.timer { margin: 10px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.wave.tall { height: 84px; margin: 14px 0 4px; flex-shrink: 0; }
+.timer { margin: 8px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; flex-shrink: 0; }
 .caption, .tip { width: 100%; padding: 16px 18px; }
 .caption { margin-top: 28px; border-radius: 22px; }
 .caption strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.35; }
 .caption .gloss, .muted { display: block; margin-top: 8px; color: var(--muted); font-style: normal; font-size: 15px; line-height: 1.4; }
 .caption .gloss { margin-top: 10px; }
-.tip { margin-top: 12px; background: var(--tip); border: 1px solid var(--tip-line); border-radius: 18px; font-size: 15px; line-height: 1.45; }
+.tip { margin-top: 12px; background: var(--tip); border: 1px solid var(--tip-line); border-radius: 18px; font-size: 15px; line-height: 1.45; flex-shrink: 0; }
 .tip b { font-weight: 700; }
 .tip s { color: var(--wrong); }
 .transcript {
   width: 100%;
   flex: 1;
-  min-height: 160px;
-  margin-top: 8px;
+  min-height: 0;
+  margin-top: 12px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 36px 2px 28px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  padding: 22px 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
 .transcript .line strong { display: block; font-size: 17px; line-height: 1.35; }
 .transcript .line.you { text-align: end; }
@@ -219,7 +226,7 @@ textarea {
 .transcript .line.you .who { color: var(--violet); }
 .transcript .line .who { color: var(--blue); }
 .transcript .gloss { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.4; }
-.controls { margin-top: auto; padding: 18px 0 8px; display: flex; align-items: center; justify-content: center; gap: 28px; }
+.controls { margin-top: 12px; padding: 8px 0 4px; display: flex; align-items: center; justify-content: center; gap: 28px; flex-shrink: 0; }
 .round {
   width: 60px;
   height: 60px;

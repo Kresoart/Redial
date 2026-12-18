@@ -9,6 +9,9 @@ export async function POST(request: Request) {
   if (!body) return json({ ok: false, error: "invalid json" }, 400)
   const found = await withSession(clip(body.session_id, 40), sessionToken(request))
   if ("error" in found) return json({ ok: false, error: found.error }, found.status)
+  if (body.ended !== true && found.session.decision?.move !== "ready") {
+    return json({ ok: false, keep_practicing: true })
+  }
   if (!allow(`finish:${found.session.id}`, 4, 15 * 60 * 1000) || !allow("finish:global", 80, 60 * 60 * 1000)) {
     return json({ ok: false, error: "slow down" }, 429)
   }

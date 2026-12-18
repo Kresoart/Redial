@@ -147,6 +147,16 @@ export default function Rehearsal() {
   }, [phase])
 
   useEffect(() => {
+    const locked = phase === "connecting" || phase === "live" || phase === "ending"
+    document.documentElement.classList.toggle("call-lock", locked)
+    document.body.classList.toggle("call-lock", locked)
+    return () => {
+      document.documentElement.classList.remove("call-lock")
+      document.body.classList.remove("call-lock")
+    }
+  }, [phase])
+
+  useEffect(() => {
     if (phase !== "live" || paused) return
     const timer = window.setInterval(() => setElapsed((value) => value + 1), 1000)
     return () => window.clearInterval(timer)
@@ -502,7 +512,7 @@ export default function Rehearsal() {
     const response = await fetch("/api/finish_session", {
       method: "POST",
       headers: { "content-type": "application/json", "x-session-token": token.current },
-      body: JSON.stringify({ session_id: sessionId.current }),
+      body: JSON.stringify({ session_id: sessionId.current, ended: true }),
     })
     await response.json()
     setPhase("idle")
