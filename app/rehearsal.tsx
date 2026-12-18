@@ -515,21 +515,22 @@ export default function Rehearsal() {
   }
 
   async function hangUp() {
-    setPhase("ending")
+    const endingId = sessionId.current
+    const endingToken = token.current
     stopMic.current?.()
     player.current?.stop()
     socket.current?.close()
-    const response = await fetch("/api/finish_session", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-session-token": token.current },
-      body: JSON.stringify({ session_id: sessionId.current, ended: true }),
-    })
-    await response.json()
     setPhase("idle")
     setPaused(false)
     setMenu(false)
     setCaptions([])
     setNotice("")
+    if (!endingId || !endingToken) return
+    void fetch("/api/finish_session", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-session-token": endingToken },
+      body: JSON.stringify({ session_id: endingId, ended: true }),
+    })
   }
 
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`
@@ -606,6 +607,7 @@ export default function Rehearsal() {
       <h2>{title}</h2>
       <Waveform mode={mode} level={level} tall />
       <p className="timer">{clock}</p>
+      {notice === coach.micBlocked ? <p className="warn">{notice}</p> : null}
       {searching ? <p className="sub">Looking up the office pages.</p> : null}
       <div className="transcript" ref={logRef}>
         {captions.map((caption, index) => {

@@ -81,7 +81,7 @@ export const LANGUAGES: Language[] = [
     projector: "Projector",
     sample: "Preview a sample sheet",
     needKey: "The voice line needs an xAI key. You can still preview a sheet.",
-    micBlocked: "The microphone is blocked. Type the line instead.",
+    micBlocked: "The microphone is not available, so the call cannot hear you.",
     connecting: "Connecting",
     listening: "Listening",
     speaking: "Speaking",
