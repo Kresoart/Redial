@@ -308,7 +308,7 @@ export default function Rehearsal() {
       if (type === "conversation.item.input_audio_transcription.completed") {
         const text = typeof event.transcript === "string" ? event.transcript : ""
         if (text) {
-          setCaptions((current) => [...current, { role: "you", text }])
+          setCaptions((current) => addSpoken(current, text))
           shareLine("user", text, false)
         }
       }
@@ -699,4 +699,13 @@ function upsertPartial(captions: Caption[], text: string): Caption[] {
 function commitAgent(captions: Caption[], text: string): Caption[] {
   const withoutPartial = captions.filter((caption) => !caption.text.endsWith("…"))
   return [...withoutPartial, { role: "agent", text }]
+}
+
+function addSpoken(captions: Caption[], text: string): Caption[] {
+  const line = text.trim()
+  if (!line) return captions
+  const last = captions[captions.length - 1]
+  if (last?.role !== "you") return [...captions, { role: "you", text: line }]
+  if (last.text === line || last.text.endsWith(line)) return captions
+  return [...captions.slice(0, -1), { ...last, text: `${last.text} ${line}` }]
 }

@@ -491,8 +491,12 @@ export async function noteCaption(session: Session, role: "user" | "assistant", 
   const last = turns[turns.length - 1]
   const earlier = (last?.text || "").replace(/…$/, "")
   const growing = last?.role === role && (line.startsWith(earlier) || earlier.startsWith(line))
-  const next = { role, text: line, gloss: meaning || (growing ? last?.gloss : "") || undefined }
-  if (growing) turns[turns.length - 1] = next
+  const sameSpeaker = role === "user" && last?.role === "user" && !growing
+  const joined = sameSpeaker
+    ? clip(earlier === line || earlier.endsWith(line) ? earlier : `${earlier} ${line}`, 2000)
+    : line
+  const next = { role, text: growing ? line : joined, gloss: meaning || ((growing || sameSpeaker) ? last?.gloss : "") || undefined }
+  if (growing || sameSpeaker) turns[turns.length - 1] = next
   else turns.push(next)
   await saveSessionFields(current.id, { turns: turns.slice(-40) })
 }
