@@ -43,8 +43,8 @@ export async function POST(request: Request) {
     session_update: sessionUpdate(session, weak),
     kickoff: session.topic
       ? session.lookup && session.scenario !== "wuerstelstand"
-        ? `Greet them first in ${language(session.coach_lang, "en").name}, in one short sentence. Then speak as the other person: one opening line in ${language(session.call_lang, "de").name}. Call make_plan in this same turn. Do not explain the plan. A lookup is already running. Do not call research_call and do not wait.`
-        : `Greet them first in ${language(session.coach_lang, "en").name}, in one short sentence. Then speak as the other person: one opening line in ${language(session.call_lang, "de").name}. Call make_plan in this same turn. Do not explain the plan. Do not call research_call.`
+        ? `Say both of these out loud in this one reply, and do not stop after the first sentence. First, greet them in ${language(session.coach_lang, "en").name} in one short sentence. Second, say the other person's opening line in ${language(session.call_lang, "de").name}. Do not call make_plan in this reply. Then wait for the caller. Do not explain the plan. A lookup is already running. Do not call research_call and do not wait.`
+        : `Say both of these out loud in this one reply, and do not stop after the first sentence. First, greet them in ${language(session.coach_lang, "en").name} in one short sentence. Second, say the other person's opening line in ${language(session.call_lang, "de").name}. Do not call make_plan in this reply. Then wait for the caller. Do not explain the plan. Do not call research_call.`
       : `Greet them first in ${language(session.coach_lang, "en").name}, in one short sentence. Then ask one short question in ${language(session.coach_lang, "en").name}: what call they want to practice. Do not invent the situation. As soon as they answer, speak as the other person in ${language(session.call_lang, "de").name}. Call make_plan then, and do not explain the plan.`,
   })
 }

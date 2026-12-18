@@ -68,6 +68,7 @@ export default function Rehearsal() {
   const pendingFacts = useRef("")
   const pausedRef = useRef(false)
   const playAudio = useRef(true)
+  const spokeThisResponse = useRef(false)
   const micLevel = useRef(0)
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -284,13 +285,17 @@ export default function Rehearsal() {
         player.current?.stop()
         setNotice(coach.listening)
       }
-      if (type === "response.created" && playAudio.current) setNotice(coach.speaking)
+      if (type === "response.created") {
+        spokeThisResponse.current = false
+        if (playAudio.current) setNotice(coach.speaking)
+      }
       if (type === "response.output_audio.delta" || type === "response.audio.delta") {
         if (!playAudio.current) return
         const chunk = typeof event.delta === "string" ? event.delta : typeof event.audio === "string" ? event.audio : ""
         if (chunk) player.current?.push(chunk)
       }
       if (type === "response.output_audio_transcript.delta" || type === "response.audio_transcript.delta") {
+        spokeThisResponse.current = true
         partial.current += typeof event.delta === "string" ? event.delta : ""
         setCaptions((current) => upsertPartial(current, partial.current))
         shareLine("assistant", partial.current, true)
@@ -299,6 +304,7 @@ export default function Rehearsal() {
         const text = typeof event.transcript === "string" ? event.transcript : partial.current
         partial.current = ""
         if (text) {
+          spokeThisResponse.current = true
           setCaptions((current) => commitAgent(current, text))
           shareLine("assistant", text, false)
           void glossLine(text)
@@ -404,7 +410,7 @@ export default function Rehearsal() {
     }
     ws.send(JSON.stringify({
       type: "session.update",
-      session: { turn_detection: { type: "server_vad", threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 700 } },
+      session: { turn_detection: { type: "server_vad", threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 1400 } },
     }))
   }
 
@@ -500,6 +506,10 @@ export default function Rehearsal() {
         type: "conversation.item.create",
         item: { type: "function_call_output", call_id: event.call_id, output: JSON.stringify(result) },
       }))
+      if (toolName === "make_plan") {
+        await new Promise((resolve) => window.setTimeout(resolve, 300))
+        if (spokeThisResponse.current) return
+      }
       resume()
     }
   }
