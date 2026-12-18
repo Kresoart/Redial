@@ -34,7 +34,7 @@ The browser holds a short-lived voice token. Tool calls land here, with header `
 - `POST /api/choose_next` stores the next move after a beat: drill one line, run the beat again, go to the next beat, or stop because the real call is safe.
 - `POST /api/save_scene` stores mistakes, new words, and one key sentence.
 - `POST /api/finish_session` writes the cheat sheet and returns `report_path`. The agent calls it only after the caller agrees to stop.
-- `GET /api/learner?caller_id=` returns name, weak spots, and the languages for a return visit.
+- `GET /api/learner?caller_id=` with header `X-Learner-Secret` returns name, weak spots, and the languages for a return visit.
 - `GET /live` polls `GET /api/live` every 2 seconds.
 
 ## Deploy

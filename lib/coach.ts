@@ -1,4 +1,5 @@
 import { grokJSON, hasXaiKey } from "./grok"
+import { allow } from "./http"
 import { findSession } from "./store"
 import { clip } from "./text"
 import { addTurn, chooseNext, finishSession, runResearch, savePlan, saveScene, voiceInstructions } from "./session"
@@ -15,7 +16,13 @@ export async function typedTurn(
 
   let researchNote = ""
   const current = (await findSession(session.id)) ?? session
-  if (current.lookup && !current.research && current.scenario !== "wuerstelstand") {
+  if (
+    current.lookup
+    && !current.research
+    && current.scenario !== "wuerstelstand"
+    && allow(`research:${current.id}`, 4, 15 * 60 * 1000)
+    && allow("research:global", 60, 60 * 60 * 1000)
+  ) {
     const looked = await runResearch(current, current.topic)
     if (looked.ok) {
       researchNote = JSON.stringify({

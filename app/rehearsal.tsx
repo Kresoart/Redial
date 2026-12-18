@@ -92,7 +92,7 @@ export default function Rehearsal() {
     const storedVolume = Number(localStorage.getItem("redial.volume"))
     const storedName = localStorage.getItem("redial.name") || localStorage.getItem("generalprobe.name") || ""
 
-    fetch(`/api/learner?caller_id=${encodeURIComponent(storedCaller)}&secret=${encodeURIComponent(storedSecret)}`)
+    fetch(`/api/learner?caller_id=${encodeURIComponent(storedCaller)}`, { headers: { "x-learner-secret": storedSecret } })
       .then((response) => response.json())
       .then((payload) => {
         if (!active) return
@@ -638,7 +638,7 @@ export default function Rehearsal() {
           <PauseIcon />
         </button>
         <button className="hang" type="button" aria-label="Hang up" onClick={() => void hangUp()}>
-          <PhoneIcon large />
+          <HangIcon />
         </button>
         <button className={showCaptions ? "round on" : "round"} type="button" aria-label="Captions" onClick={() => setShowCaptions((value) => !value)}>
           <CaptionIcon />
@@ -671,6 +671,14 @@ function PhoneIcon({ large = false }: { large?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M7 3h3l1.5 4-2 1.2a12 12 0 0 0 6.3 6.3L17 12.5 21 14v3a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3h2Z" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
+function HangIcon() {
+  return (
+    <svg className="hang-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3h3l1.5 4-2 1.2a12 12 0 0 0 6.3 6.3L17 12.5 21 14v3a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3h2Z" fill="currentColor" />
     </svg>
   )
 }

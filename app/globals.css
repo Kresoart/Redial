@@ -244,6 +244,7 @@ textarea {
   display: grid;
   place-items: center;
 }
+.hang-icon { transform: rotate(135deg); }
 
 .sheet-dim {
   position: fixed;

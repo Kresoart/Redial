@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (!allow(`learner:${clientIp(request)}`, 30, 10 * 60 * 1000)) return json({ ok: false, error: "slow down" }, 429)
   const url = new URL(request.url)
   const callerId = clip(url.searchParams.get("caller_id"), 80).replace(/[^\w.+@:-]/g, "")
-  const secret = clip(url.searchParams.get("secret"), 80)
+  const secret = clip(request.headers.get("x-learner-secret"), 80)
   if (!callerId) return json({ ok: false, error: "caller_id is required" }, 400)
   const learner = /^[\w-]{16,80}$/.test(secret) ? await findLearner(callerId) : null
   if (!learner || !learner.secret || !tokensMatch(secret, learner.secret)) {
