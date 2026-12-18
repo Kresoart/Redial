@@ -1,4 +1,4 @@
-# Generalprobe
+# Redial
 
 **Rehearse your next German phone call before you make it.**
 
@@ -10,7 +10,7 @@ In a new language, phone calls are the hardest part. You have no gestures, no li
 
 ## What it does
 
-Call the number, say which call you're dreading, and Generalprobe:
+Call the number, say which call you're dreading, and Redial:
 
 1. **Warms you up.** Beginners learn 3 key phrases before the scene starts.
 2. **Plays the other side.** A character (the Hausverwaltung, a Würstelstand, the Magistrat) talks to you in German at your level. When you make a mistake, it repeats your sentence back correctly without breaking the scene.
