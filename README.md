@@ -1,70 +1,61 @@
 # Redial
 
-**Rehearse your next German phone call before you make it.**
+**Rehearse your next phone call before you make it.**
 
-A voice and video call agent built on [Mazed](https://mazed.ai) at the Grok Build Hackathon Vienna 2026.
+Built at the Grok Build Hackathon Vienna 2026.
 
 ## The problem
 
-In a new language, phone calls are the hardest part. You have no gestures, no lip-reading and no time to look anything up. And Vienna runs on phone calls: the Hausverwaltung about your heating, the Magistrat about your Meldezettel, the landlord about a flat viewing.
+In a new language, phone calls are the hardest part. You have no gestures, no lip-reading, and no time to look anything up. Vienna runs on phone calls: the Hausverwaltung about the heating, the Magistrat about a Meldezettel, the landlord about a viewing.
 
 ## What it does
 
-Call the number, say which call you're dreading, and Redial:
+Open Redial, pick the language you speak and the language of the call (both start in English), then choose the call: Hausverwaltung, Magistrat, Würstelstand, or your own.
 
-1. **Warms you up.** Beginners learn 3 key phrases before the scene starts.
-2. **Plays the other side.** A character (the Hausverwaltung, a Würstelstand, the Magistrat) talks to you in German at your level. When you make a mistake, it repeats your sentence back correctly without breaking the scene.
-3. **Debriefs you.** The coach names your two biggest fixes and has you say the key sentence again, correctly.
-4. **Sends you a cheat sheet** with phrases for the real call, your corrections, Austrian words (Paradeiser, Erdäpfel, Sackerl) and flashcards.
-5. **Remembers you.** Next time it asks how the real call went and picks up where you left off.
+1. **Plays the other side.** Grok Voice is the clerk, the landlord, or the stand, one question at a time.
+2. **Corrects you in the moment.** The right line is in the call language. The short explanation is in the language you speak.
+3. **Looks up the office call.** For an admin call it checks official Vienna sources, and keeps going if that takes longer than 12 seconds.
+4. **Writes the cheat sheet.** Phrases for the real call, what to have ready, corrections, Austrian words, and flashcards.
+5. **Shows the room.** `/live` is the projector. `/s/:id` is the page on your phone.
 
-## How it works
+If the microphone is blocked, type a line. Without `XAI_API_KEY`, voice stays off, and **Preview a sample sheet** still fills the projector and the phone page.
 
-```
-Caller ── phone / video ──▶ Mazed agent (coach ↔ character)
-                               │
-                               │  save_scene / finish_session  (Mazed API actions)
-                               ▼
-                            Backend ──────▶ Grok API (cheat sheet + flashcards)
-                               │
-                               ▼
-                    Live page (big screen) + report page (per caller)
+## Run it
+
+```bash
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-## Mazed features used
+The dev server listens on port 3847.
 
-Tick these off as they go live. The Mazed judges will look for them.
+## Languages
 
-- [ ] Telephony: the agent answers a real phone number
-- [ ] Agent Canvas conversation flow (warm-up → scene → debrief)
-- [ ] Multi-agent routing: coach ↔ character, with different voices
-- [ ] Knowledge base: phrase banks per scene and Austrian vocabulary
-- [ ] Persistent memory across calls (name, level, weak spots, upcoming call)
-- [ ] Language detection: German with English help for beginners
-- [ ] API actions mid-call (`save_scene`, `finish_session`)
-- [ ] Video / vision (stretch): hold up a letter, and the tutor explains it and builds the rehearsal from it
+- **I speak** is the coach: greetings, explanations, and the cheat sheet translations.
+- **The call is in** is the language you practice out loud.
 
-## Built with Grok
+German on the call uses Austrian usage: Sie at an office, du at a Würstelstand.
 
-- **Grok Build:** _describe how you used it, for example to build the backend and the live/report pages_
-- **Grok API:** generates each caller's cheat sheet and flashcards from the mistakes logged during the call
-- **Grok in Mazed:** _fill in if Grok runs as the agent's model_
+## What the voice session calls
 
-## Repo layout
+The browser holds a short-lived voice token. Tool calls land here with header `X-Session-Token`:
 
-| Path | What's in it |
-| --- | --- |
-| `agent/instructions.md` | The agent's instructions to paste into the Mazed Agent Canvas |
-| `agent/tools.md` | The API actions the agent calls, with their JSON |
-| `agent/test-checklist.md` | What to test first, and what to do if a test fails |
-| `backend/SPEC.md` | Spec for the backend, plus a prompt to hand to Grok Build |
+- `POST /api/research_call` for an office call. Cached topics return at once. Otherwise Olostep, then Apify, then `{ "ok": false }` after 12 seconds.
+- `POST /api/save_scene` stores mistakes, new words, and one key sentence.
+- `POST /api/finish_session` writes the cheat sheet and returns `report_path`.
+- `GET /api/learner?caller_id=` returns the name, weak spots, and languages for a return visit.
+- `GET /live` polls `GET /api/live` every 2 seconds.
 
-## Responsible AI
+## Deploy
 
-- The agent says it's an AI at the start of every call (EU AI Act transparency rule).
-- It never infers emotions from voice or video, and never gives grades or scores. It's a practice tool, not an assessment.
-- Mistakes and flashcards are stored per caller only for the session and the follow-up call.
+On any host that runs Node and Postgres:
 
-## Team
+1. Set `DATABASE_URL`, `XAI_API_KEY`, `OLOSTEP_API_KEY`, and `APIFY_TOKEN`.
+2. Build with `npm run build` (it also applies `migrations/`) and start with `npm start`. The server reads `PORT`.
 
-- _Name, role_
+Locally, without `DATABASE_URL`, sessions, learners, and cached research stay in `.pglite/`.
+
+## Original brief
+
+`agent/` and `backend/SPEC.md` are the first brief, written for a Mazed phone agent. This app talks to Grok Voice from the browser instead, so the rehearsal can be in more than English.
